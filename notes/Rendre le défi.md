@@ -2,7 +2,7 @@
 
 Ce qu'il faut faire, dans l'ordre, pour que le jury puisse taper sa commande et tomber sur notre application.
 
-> **Où on en est (3 décembre, 22 h 20, heure de Paris)** : le site est en ligne sur **https://namib-cockpit.vercel.app**, la base Redis est branchée (`/sante` répond `ok redis`), `npm test` est vert sur l'adresse en ligne et les trois commandes du rendu ont été jouées. Les étapes 1 et 2 sont faites, sauf le test en 4G. L'équipe « Agents IA » est bien dans la liste « Ils relèvent le défi » (vérifié le 3 décembre). Reste l'étape 3 : déposer le texte ci-dessous avec l'e-mail de contact.
+> **Où on en est (3 décembre, 22 h 20, heure de Paris)** : le site est en ligne sur **https://namib-cockpit.vercel.app**, la base Redis est branchée (`/sante` répond `ok redis`), `npm test` est vert sur l'adresse en ligne et les trois commandes du rendu ont été jouées. Les étapes 1 et 2 sont faites, sauf le test en 4G. L'équipe « Agents IA » est bien dans la liste « Ils relèvent le défi » (vérifié le 3 décembre). **Les deux rendus sont déposés** (3 décembre, 22 h 45, depuis le compte du leader) : d'abord le défi national, puis « curl-moi ça » avec le texte ci-dessous. La plateforme affiche « Rendu enregistré » pour les deux. Un rendu peut être remplacé jusqu'à 08:01 : *Voir les défis de mon équipe → Déposer le rendu*.
 
 ## Les heures à retenir
 
