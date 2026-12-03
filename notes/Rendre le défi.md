@@ -75,25 +75,40 @@ Pour repartir d'un sac vide avant le rendu : `curl.exe -sL -d reset=1 URL/checkl
 
 1. Aller sur https://www.nuitdelinfo.com et cliquer *Se connecter*. Chaque participant a son propre compte ; l'équipe se gère depuis le **tableau de bord**.
 2. Dans le tableau de bord de l'équipe, ouvrir la partie des **défis** et choisir **« curl-moi ça »** (Othila Academy, hub Niort Tech).
-3. Dans le champ du rendu, coller **l'adresse de production seule**, par exemple `https://namib-cockpit.vercel.app`. Pas de chemin, pas de `?nocolor` : le jury ajoute lui-même `curl -sL --max-time 10` devant.
-4. S'il y a un champ de description, coller le texte ci-dessous.
-5. Enregistrer, recharger la page et vérifier que le rendu apparaît bien.
-6. Rendre aussi le **sujet national** (même application, même adresse) dans sa propre rubrique.
+3. Remplir le dépôt avec **exactement** ce que le défi demande, rien de plus (pas de vidéo, pas de dossier) :
+   - l'adresse de la **racine** de l'application ;
+   - **trois commandes curl** à essayer, dans l'ordre où le jury doit les lancer ;
+   - le **nom de l'équipe** ;
+   - une **adresse e-mail de contact** pour la remise du lot.
+4. Enregistrer, recharger la page et vérifier que le rendu apparaît bien.
+5. Rendre aussi le **sujet national** (même application, même adresse) dans sa propre rubrique.
 
-> La page de dépôt n'est visible qu'une fois connecté : les noms exacts des boutons peuvent varier un peu. En cas de doute, cherchez « rendu » ou « livrable » dans la fiche de l'équipe, ou demandez sur le Discord de la Nuit.
+> Si la commande officielle `curl -sL --max-time 10 URL` ne renvoie pas de texte sur la racine, le rendu n'est **pas évalué**. La relancer une dernière fois juste avant d'enregistrer.
 
-### Texte prêt à coller (remplacer `URL`)
+> La page de dépôt n'est visible qu'une fois connecté : les noms exacts des champs peuvent varier. En cas de doute, demander sur le Discord de la Nuit.
+
+### Texte prêt à coller
+
+Remplacer `URL` par l'adresse de production (sans `/` à la fin), puis compléter l'équipe et le contact.
 
 ```
-Namib Cockpit : le cockpit de l'explorateur seul dans le Namib (sujet national Explorateur).
-Une seule application, mêmes données : un navigateur voit le site, curl reçoit la version terminal (78 colonnes, UTF-8, couleurs ANSI).
-Commande du jury : curl -sL --max-time 10 URL
-Parcours : /meteo /carte /checklist /missions /eau /vigilance /qg /radar /anim /aide. Chaque écran finit par une ligne « Suite » vers le suivant.
-Interaction : curl -sL -d item=radio URL/checklist (cocher la radio du sac), visible aussi sur URL/checklist et dans le journal de URL/qg.
-Panache : courbe météo, carte ASCII de la sortie, radar du camp (/radar fixe, /anim animé en direct).
-Lien avec le sujet : sur une liaison satellite lente, quelques Ko de texte suffisent (le poids de chaque réponse est affiché).
-Code source : https://github.com/Qerp/namib-cockpit
+Adresse de la racine : URL
+
+Commandes à lancer, dans cet ordre :
+1. curl -sL --max-time 10 URL/carte/18:00
+   La sortie du soir à 18:00 : carte ASCII, position de l'explorateur, robot mule, étapes.
+2. curl -sL --max-time 10 -d item=radio URL/checklist
+   Action : coche la radio dans le sac. L'état change, et c'est visible aussi sur le site (URL/checklist).
+3. curl -sL --max-time 10 URL/qg
+   Le QG voit l'action dans son journal, marquée « terminal » (le site écrit au même endroit).
+
+Équipe : NOM DE L'ÉQUIPE
+Contact pour le lot : ADRESSE E-MAIL
 ```
+
+Pourquoi ces trois-là : la racine est déjà lue par la commande officielle (l'accueil liste toutes les commandes). Les trois commandes montrent ensuite le parcours et le panache (la carte), l'interaction (le sac), puis son effet vu depuis le QG. Aucune ne contient de `?`, que zsh (Mac) refuserait sans guillemets.
+
+Avant de rendre, vérifier en ligne que `URL/carte/18:00` répond bien (le `:` dans le chemin doit passer la réécriture de Vercel). Sinon, remplacer la commande 1 par `curl -sL --max-time 10 URL/meteo`.
 
 ## Étape 4 : jusqu'au 11 décembre
 
