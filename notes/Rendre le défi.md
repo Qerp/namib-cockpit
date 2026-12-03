@@ -2,6 +2,8 @@
 
 Ce qu'il faut faire, dans l'ordre, pour que le jury puisse taper sa commande et tomber sur notre application.
 
+> **Où on en est (3 décembre, 22 h 20, heure de Paris)** : le site est en ligne sur **https://namib-cockpit.vercel.app**, la base Redis est branchée (`/sante` répond `ok redis`), `npm test` est vert sur l'adresse en ligne et les trois commandes du rendu ont été jouées. Les étapes 1 et 2 sont faites, sauf le test en 4G. Reste l'étape 3 : déposer le texte ci-dessous, avec le nom de l'équipe et l'e-mail de contact.
+
 ## Les heures à retenir
 
 - La Nuit se termine **vendredi 4 décembre à 08:01** (heure de Paris). Après, le travail est figé. Visez un rendu **avant 7 h** pour garder de la marge.
@@ -30,7 +32,7 @@ Sans adresse publique, l'accueil n'est pas lisible par le jury, et l'accueil est
 Sans base, chaque copie du serveur garde son propre état en mémoire. Une case cochée en terminal peut alors ne pas apparaître sur le site, et on perd les points de l'interaction.
 
 1. Dans le projet Vercel : onglet *Storage → Create Database*.
-2. Choisir **Upstash for Redis**, l'offre gratuite, et une région en Europe (Francfort ou Irlande).
+2. Choisir **Upstash for Redis**, l'offre gratuite, région `iad1` (Washington) : c'est là que tournent les fonctions Vercel du compte gratuit, la base doit être à côté.
 3. *Connect* au projet `namib-cockpit`, en cochant au moins *Production*.
 4. Vercel ajoute seul les variables `KV_REST_API_URL` et `KV_REST_API_TOKEN`. Le code les lit déjà (`src/store.js`). Les noms `UPSTASH_REDIS_REST_URL` et `UPSTASH_REDIS_REST_TOKEN` marchent aussi.
 
@@ -89,17 +91,17 @@ Pour repartir d'un sac vide avant le rendu : `curl.exe -sL -d reset=1 URL/checkl
 
 ### Texte prêt à coller
 
-Remplacer `URL` par l'adresse de production (sans `/` à la fin), puis compléter l'équipe et le contact.
+L'adresse est déjà remplie. Il reste à compléter l'équipe et le contact.
 
 ```
-Adresse de la racine : URL
+Adresse de la racine : https://namib-cockpit.vercel.app
 
 Commandes à lancer, dans cet ordre :
-1. curl -sL --max-time 10 URL/carte/18:00
+1. curl -sL --max-time 10 https://namib-cockpit.vercel.app/carte/18:00
    La sortie du soir à 18:00 : carte ASCII, position de l'explorateur, robot mule, étapes.
-2. curl -sL --max-time 10 -d item=radio URL/checklist
-   Action : coche la radio dans le sac. L'état change, et c'est visible aussi sur le site (URL/checklist).
-3. curl -sL --max-time 10 URL/qg
+2. curl -sL --max-time 10 -d item=radio https://namib-cockpit.vercel.app/checklist
+   Action : coche la radio dans le sac. L'état change, et c'est visible aussi sur le site (https://namib-cockpit.vercel.app/checklist).
+3. curl -sL --max-time 10 https://namib-cockpit.vercel.app/qg
    Le QG voit l'action dans son journal, marquée « terminal » (le site écrit au même endroit).
 
 Équipe : NOM DE L'ÉQUIPE
@@ -108,7 +110,7 @@ Contact pour le lot : ADRESSE E-MAIL
 
 Pourquoi ces trois-là : la racine est déjà lue par la commande officielle (l'accueil liste toutes les commandes). Les trois commandes montrent ensuite le parcours et le panache (la carte), l'interaction (le sac), puis son effet vu depuis le QG. Aucune ne contient de `?`, que zsh (Mac) refuserait sans guillemets.
 
-Avant de rendre, vérifier en ligne que `URL/carte/18:00` répond bien (le `:` dans le chemin doit passer la réécriture de Vercel). Sinon, remplacer la commande 1 par `curl -sL --max-time 10 URL/meteo`.
+`/carte/18:00` a été vérifié en ligne le 3 décembre : le `:` du chemin passe bien la réécriture de Vercel (200, 0,23 s).
 
 ## Étape 4 : jusqu'au 11 décembre
 

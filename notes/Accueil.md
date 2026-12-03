@@ -10,7 +10,7 @@ Pour partager une modification avec le groupe, il faut la pousser sur GitHub, co
 - [[Tâches]] : qui fait quoi
 
 ## Liens
-- Site : *(à compléter après le déploiement)*
+- Site : https://namib-cockpit.vercel.app (Vercel, base Upstash Redis `upstash-kv-erin-saddle`)
 - Dépôt : https://github.com/Qerp/namib-cockpit
 - Défi curl : https://www.nuitdelinfo.com/defis/01a22bfb-7700-71ba-8812-1cc70aa7f82b
 - Sujets 2026 : https://www.nuitdelinfo.com/materiel_communication/2026/sujets/
