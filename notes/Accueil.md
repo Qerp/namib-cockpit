@@ -6,6 +6,7 @@ Pour partager une modification avec le groupe, il faut la pousser sur GitHub, co
 - [[Sujet]] : le sujet national Explorateur et le défi curl
 - [[Commandes jury]] : ce qu'il faut montrer, dans l'ordre
 - [[Déploiement]] : mise en ligne sur Vercel + Upstash
+- [[Rendre le défi]] : mise en ligne, vérifications et dépôt sur nuitdelinfo.com, pas à pas
 - [[Tâches]] : qui fait quoi
 
 ## Liens
