@@ -1,6 +1,6 @@
 // faux capteurs calcules a partir de l'heure -> memes valeurs web et terminal
 
-const { app } = require('./content');
+const { app, route } = require('./content');
 
 const HOUR = 3600e3;
 const frac = (x) => x - Math.floor(x);
@@ -72,19 +72,70 @@ function forecast(now = Date.now()) {
   });
 }
 
-function position(now = Date.now()) {
-  const h = localHour(now);
-  const df = dayFactor(h);
-  const a = (h / 24) * 2 * Math.PI * 3;
-  const r = 0.012 * df; // ~1,3 km max
-  const lat = app.camp.lat + r * Math.cos(a);
-  const lon = app.camp.lon + r * Math.sin(a) * 1.1;
-  const km = Math.hypot((lat - app.camp.lat) * 111, (lon - app.camp.lon) * 101);
-  return { lat: lat.toFixed(4), lon: lon.toFixed(4), km: round1(km) };
+// --- itineraire ---
+const toH = (hhmm) => {
+  const [hh, mm] = hhmm.split(':').map(Number);
+  return hh + mm / 60;
+};
+const STOPS = route.map((p) => ({ ...p, arrH: p.arr ? toH(p.arr) : null, depH: p.dep ? toH(p.dep) : null }));
+const LEGS = STOPS.slice(1).map((b, i) => {
+  const a = STOPS[i];
+  return { from: i, to: i + 1, a, b, t0: a.depH, t1: b.arrH, km: Math.hypot(b.x - a.x, b.y - a.y) };
+});
+const ROUTE_KM = LEGS.reduce((s, l) => s + l.km, 0);
+const kmBefore = (i) => LEGS.slice(0, i).reduce((s, l) => s + l.km, 0);
+const fmtH = (h) => {
+  const m = Math.floor(h * 60 + 1e-6);
+  return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+// ou en est la sortie a l'heure h
+function walk(h) {
+  const first = STOPS[0], last = STOPS[STOPS.length - 1];
+  if (h < first.depH) return { state: 'avant', x: 0, y: 0, done: 0, stop: 0, next: 1, text: `Au camp. Départ à ${first.dep}` };
+  if (h >= last.arrH) return { state: 'rentre', x: 0, y: 0, done: ROUTE_KM, stop: STOPS.length - 1, next: null, text: `Rentré au camp à ${last.arr}` };
+  for (const l of LEGS) {
+    if (h < l.t0) {
+      // en pause au point l.from
+      return { state: 'pause', x: l.a.x, y: l.a.y, done: kmBefore(l.from), stop: l.from, next: l.to, text: `Pause : ${l.a.label}, ${l.a.note}` };
+    }
+    if (h < l.t1) {
+      const f = (h - l.t0) / (l.t1 - l.t0);
+      return { state: 'marche', x: l.a.x + (l.b.x - l.a.x) * f, y: l.a.y + (l.b.y - l.a.y) * f, done: kmBefore(l.from) + l.km * f, stop: l.from, next: l.to, text: l.to === STOPS.length - 1 ? 'Sur le chemin du retour au camp' : `En marche vers ${l.b.label}` };
+    }
+  }
+  return { state: 'rentre', x: 0, y: 0, done: ROUTE_KM, stop: STOPS.length - 1, next: null, text: `Rentré au camp à ${last.arr}` };
+}
+
+function parseHour(str) {
+  const m = /^(\d{1,2})(?:[:h]([0-5]\d)?)?$/i.exec(String(str).trim());
+  if (!m || Number(m[1]) > 23) return null;
+  return Number(m[1]) + Number(m[2] || 0) / 60;
+}
+
+// hour : pour voir la carte a une autre heure (?heure=18:00)
+function position(now = Date.now(), hour = null) {
+  const h = hour ?? localHour(now);
+  const w = walk(h);
+  const lat = app.camp.lat + w.y / 111;
+  const lon = app.camp.lon + w.x / (111 * Math.cos((app.camp.lat * Math.PI) / 180));
+  const nx = w.next != null ? STOPS[w.next] : null;
+  return {
+    ...w,
+    hour: h,
+    clock: fmtH(h),
+    lat: lat.toFixed(4),
+    lon: lon.toFixed(4),
+    km: round1(Math.hypot(w.x, w.y)),
+    doneKm: round1(w.done),
+    totalKm: round1(ROUTE_KM),
+    out: w.state === 'marche' || w.state === 'pause',
+    nextStop: nx && { index: w.next, label: nx.label, at: nx.arr, km: round1(Math.hypot(nx.x - w.x, nx.y - w.y)) },
+  };
 }
 
 function snakeNow(now = Date.now()) {
   return Math.floor(now / 60e3) % 12 < 5;
 }
 
-module.exports = { sensors, hourly, forecast, position, snakeNow, localHour };
+module.exports = { sensors, hourly, forecast, position, parseHour, snakeNow, localHour, STOPS, LEGS };

@@ -20,6 +20,8 @@ Le web et le terminal lisent les mêmes données via [`src/model.js`](src/model.
 ```
 curl -sL URL/                                 cockpit : propos, constantes, alertes, commandes
 curl -sL URL/meteo                            météo, courbe du jour, prévisions 4 jours
+curl -sL URL/carte                            carte de la sortie du soir, position en direct
+curl -sL URL/carte/18:00                      la même carte à une autre heure (aussi ?heure=18:00)
 curl -sL URL/checklist                        sac de sortie
 curl -sL -d item=radio URL/checklist          ACTION : cocher (retirer=ID, reset=1)
 curl -sL URL/missions                         missions du jour
@@ -32,7 +34,9 @@ curl -sL URL/qg                               vue du QG + journal web/terminal
 curl -sL URL/anim                             radar animé (~3 s)
 curl -sL URL/aide                             aide
 ```
-`?nocolor` désactive les couleurs. Chaque action se voit aussi sur le site web, et inversement.
+`?nocolor` désactive les couleurs (sous zsh, mettre l’adresse entre guillemets à cause du `?`). Chaque action se voit aussi sur le site web, et inversement.
+
+La sortie du soir (16:35 → 19:50, après la grosse chaleur) suit l’itinéraire de `route` dans [`src/content.js`](src/content.js). La grille de la carte est construite une seule fois ([`src/map.js`](src/map.js)), puis dessinée en texte pour curl et en HTML pour le navigateur.
 
 ## En local
 
@@ -45,7 +49,7 @@ Sans base configurée, l’état reste en mémoire (perdu au redémarrage).
 
 ## Déploiement (Vercel + Upstash Redis)
 
-1. Poussez le dépôt sur GitHub, puis importez-le sur vercel.com (*Add New → Project*). Aucun réglage n'est nécessaire.
+1. Poussez le dépôt sur GitHub, puis importez-le sur vercel.com (*Add New → Project*). Aucun réglage n'est nécessaire : `vercel.json` fixe déjà le préréglage (« Other »), la fonction `api/index.js` et le dossier `public/`.
 2. Dans le projet Vercel, allez dans *Storage → Create → Upstash (Redis)*, puis liez la base au projet. Les variables `KV_REST_API_URL` et `KV_REST_API_TOKEN` sont injectées automatiquement.
 3. Redéployez.
 4. Désactivez *Settings → Deployment Protection* pour la production, sinon curl reçoit une page de connexion.

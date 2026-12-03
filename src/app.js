@@ -1,5 +1,6 @@
 const express = require('express');
 const model = require('./model');
+const sim = require('./sim');
 const web = require('./web/pages');
 const screens = require('./term/screens');
 const anim = require('./term/anim');
@@ -30,13 +31,11 @@ app.use((req, res, next) => {
   next();
 });
 
-const fmtKo = (n) => `${(n / 1024).toFixed(1).replace('.', ',')} Ko`.padEnd(screens.WEIGHT.length);
-
 // texte pour curl, html pour le navigateur
 function send(req, res, view, args, status = 200) {
   if (req.ctx.term) {
     let txt = screens[view](req.ctx, ...args);
-    txt = txt.replace(screens.WEIGHT, fmtKo(Buffer.byteLength(txt)));
+    txt = txt.replace(screens.WEIGHT, screens.weight(Buffer.byteLength(txt)));
     return res.status(status).type('text/plain; charset=utf-8').send(txt);
   }
   res.status(status).type('text/html; charset=utf-8').send(web[view](req.ctx, ...args));
@@ -47,6 +46,19 @@ const source = (req) => (req.ctx.term ? 'terminal' : 'web');
 
 app.get('/', h(async (req, res) => send(req, res, 'home', [await model.snapshot()])));
 app.get(['/meteo', '/météo'], h(async (req, res) => send(req, res, 'meteo', [await model.snapshot()])));
+// /carte/18:00 (ou ?heure=18:00) : la sortie a une autre heure
+// le chemin evite le ? que zsh prend pour un joker
+app.get(['/carte', '/carte/:heure'], h(async (req, res) => {
+  const s = await model.snapshot();
+  const asked = req.params.heure ?? req.query.heure;
+  if (asked == null || asked === '') return send(req, res, 'carte', [s, { pos: s.pos }]);
+  const hour = sim.parseHour(asked);
+  if (hour == null) {
+    const error = { ok: false, level: 'warn', title: 'Heure non reconnue', msg: `Heure invalide « ${String(asked).slice(0, 20)} ». Exemples : 18:00, 17h30, 19h.` };
+    return send(req, res, 'carte', [s, { pos: s.pos, error }], 400);
+  }
+  send(req, res, 'carte', [s, { pos: sim.position(s.now, hour), simulated: true }]);
+}));
 app.get(['/checklist', '/sac'], h(async (req, res) => send(req, res, 'checklist', [await model.snapshot()])));
 app.get('/missions', h(async (req, res) => send(req, res, 'missions', [await model.snapshot()])));
 app.get('/eau', h(async (req, res) => send(req, res, 'eau', [await model.snapshot()])));

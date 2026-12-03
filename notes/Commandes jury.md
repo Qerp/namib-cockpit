@@ -10,10 +10,14 @@ curl -sL --max-time 10 URL
 ## 2. Parcours
 ```
 curl -sL URL/meteo
+curl -sL URL/carte
+curl -sL URL/carte/18:00
 curl -sL URL/checklist
 curl -sL URL/missions
 curl -sL URL/qg
 ```
+
+La sortie du soir a lieu de 16:35 à 19:50 (heure du Namib, soit 15:35 à 18:50 en France). En dehors de ces heures, montrer `/carte/18:00` : l'explorateur fait le relevé à la station météo.
 
 ## 3. Interaction (visible des deux côtés)
 ```

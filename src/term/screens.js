@@ -1,12 +1,17 @@
 const T = require('./tty');
 const { content } = require('../model');
+const sim = require('../sim');
+const map = require('../map');
 
 const W = T.WIDTH;
 const IN = W - 4;
 const APP = content.app;
 
-// remplace par le poids de la reponse dans app.js
+// remplace par le poids de la reponse (app.js, anim.js)
 const WEIGHT = '§POIDS§';
+// toujours 16 colonnes : on complete avec le trait de la regle
+const weight = (bytes) => ` poids ${(bytes / 1024).toFixed(1).replace('.', ',')} Ko `.padStart(16, '─');
+const fr = (n) => String(n).replace('.', ',');
 
 const LV = {
   ok: { color: 'green', bg: 'bgGreen', label: 'OK', icon: '●' },
@@ -26,10 +31,9 @@ function header(ctx, crumb, right = '') {
 
 function nav(ctx) {
   const { c } = ctx;
-  const items = ['/', '/meteo', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide'];
+  const items = ['/', '/meteo', '/carte', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide'];
   const line = items.map((p) => c.bold.cyan(p)).join('  ');
-  const right = c.gray('poids ' + WEIGHT);
-  return ['', T.rule(c), ' ' + T.padEnd(line, W - 14) + right, ''];
+  return ['', c.gray('─'.repeat(W - 18) + WEIGHT + '──'), ' ' + line, ''];
 }
 
 const cmd = (ctx, path, data) => {
@@ -41,7 +45,7 @@ function flash(ctx, res) {
   if (!res) return [];
   const { c } = ctx;
   const lv = LV[res.level] || LV.info;
-  return [...T.box(c, T.wrap(res.msg, IN - 2).map((l, i) => (i ? '  ' : c.bold[lv.color](lv.icon + ' ')) + c.bold(l)), { title: res.ok ? 'Action enregistrée' : 'Action refusée', color: lv.color }), ''];
+  return [...T.box(c, T.wrap(res.msg, IN - 2).map((l, i) => (i ? '  ' : c.bold[lv.color](lv.icon + ' ')) + c.bold(l)), { title: res.title || (res.ok ? 'Action enregistrée' : 'Action refusée'), color: lv.color }), ''];
 }
 
 function hhmm(t) {
@@ -114,6 +118,7 @@ function home(ctx, s) {
 
   const rows = [
     ['/meteo', '', 'Météo, courbe du jour, prévisions'],
+    ['/carte', '', `Carte de la sortie : ${s.pos.text.charAt(0).toLowerCase() + s.pos.text.slice(1)}`],
     ['/checklist', '', `Sac de sortie : ${s.checklist.count}/${s.checklist.total} éléments vérifiés`],
     ['/checklist', '-d item=radio', 'Cocher un élément du sac (action)'],
     ['/missions', '', `Missions du jour : ${s.missions.count}/${s.missions.total} faites`],
@@ -313,7 +318,8 @@ function qg(ctx, s) {
   const v = s.vigil.last;
   const status = [
     T.padEnd(c.gray('Statut'), 16) + tag(c, s.level) + ' ' + c.gray(`${s.alerts.length} alerte(s) active(s)`),
-    T.padEnd(c.gray('Position'), 16) + c.bold(`${s.pos.lat}, ${s.pos.lon}`) + c.gray(`  à ${s.pos.km} km du camp`),
+    T.padEnd(c.gray('Position'), 16) + c.bold(`${s.pos.lat}, ${s.pos.lon}`) + c.gray(s.pos.km ? `  à ${fr(s.pos.km)} km du camp` : '  au camp'),
+    T.padEnd(c.gray('Sortie'), 16) + c.bold(s.pos.text) + c.gray(s.pos.out ? ` (${fr(s.pos.doneKm)}/${fr(s.pos.totalKm)} km)` : ''),
     T.padEnd(c.gray('Vigilance'), 16) + (v ? c.bold(content.etats[v.etat].label) + c.gray(`, ${v.reaction}, ${ago(s.now, v.t)}`) : c.yellow('aucun contrôle reçu')),
     T.padEnd(c.gray('Sac de sortie'), 16) + T.bar(c, s.checklist.count / s.checklist.total, 20, 'green') + c.gray(` ${s.checklist.count}/${s.checklist.total}`),
     T.padEnd(c.gray('Missions'), 16) + T.bar(c, s.missions.count / s.missions.total, 20, 'cyan') + c.gray(` ${s.missions.count}/${s.missions.total}`),
@@ -344,6 +350,8 @@ function help(ctx) {
   const rows = [
     ['', '/', 'Cockpit : constantes, alertes, décision'],
     ['', '/meteo', 'Météo, courbe du jour, prévisions'],
+    ['', '/carte', 'Carte de la sortie, position en direct'],
+    ['', '/carte/18:00', 'La sortie à une autre heure'],
     ['', '/checklist', 'Sac de sortie'],
     ['-d item=ID', '/checklist', 'Cocher un élément (ex. radio)'],
     ['-d retirer=ID', '/checklist', 'Le retirer du sac'],
@@ -365,6 +373,7 @@ function help(ctx) {
     c.bold('curl.exe') + c.gray('    sous Windows PowerShell, au lieu de curl'),
     c.bold('| less -R') + c.gray('   pour faire défiler un écran long'),
     c.bold('chcp 65001') + c.gray('  si les cadres s’affichent mal sous Windows'),
+    c.bold('"…?nocolor"') + c.gray(' entre guillemets sous zsh (Mac), à cause du ?'),
     c.gray('Dans un navigateur, la même adresse affiche le site web,'),
     c.gray('avec les mêmes données : une action ici se voit là-bas.'),
   ], { title: 'Astuces', color: 'yellow' }));
@@ -400,6 +409,77 @@ function eau(ctx, s, res) {
   return out(L);
 }
 
+// couleurs des cases de la carte (voir src/map.js)
+const MAP_COLORS = {
+  dune: 'yellow', lee: 'gray', sand: '', todo: 'bwhite', done: 'bold.bgreen', stop: 'bold.byellow', stopdone: 'bold.bgreen',
+  camp: 'bold.bwhite', me: 'bold.bgMagenta.bwhite', robot: 'bold.bcyan', sentinel: 'bold.bblue', heli: 'bold.byellow', snake: 'bold.bred',
+};
+const paint = (c, k, s) => (MAP_COLORS[k] ? MAP_COLORS[k].split('.').reduce((p, n) => p[n], c)(s) : s);
+// un seul code couleur par suite de cases du meme genre : 3 fois moins d'octets
+function paintRow(c, row) {
+  let out = '', k = null, buf = '';
+  for (const x of row) {
+    if (x.k !== k) {
+      out += buf && paint(c, k, buf);
+      k = x.k;
+      buf = '';
+    }
+    buf += x.ch;
+  }
+  return out + (buf && paint(c, k, buf));
+}
+const STATE = { avant: ['○', 'gray'], marche: ['●', 'bgreen'], pause: ['●', 'bcyan'], rentre: ['■', 'bwhite'] };
+
+function carte(ctx, s, view) {
+  const { c } = ctx;
+  const { pos } = view;
+  const L = header(ctx, 'Carte de la sortie', view.simulated ? `simulation à ${pos.clock}` : `${pos.clock} heure locale`);
+  L.push(...flash(ctx, view.error));
+  const m = map.build(pos, { w: 50, h: 17, snake: s.snake });
+  const stops = sim.STOPS;
+
+  const legend = [c.bold('Étapes')];
+  stops.forEach((p, i) => {
+    const sym = i === 0 ? paint(c, 'camp', '▲') : i === stops.length - 1 ? ' ' : paint(c, i <= pos.stop && pos.done > 0 ? 'stopdone' : 'stop', String(i));
+    const label = i === stops.length - 1 ? c.gray('retour') : p.label;
+    legend.push(sym + ' ' + T.padEnd(label, 15) + ' ' + c.gray(i === 0 ? p.dep : p.arr));
+  });
+  legend.push('', c.bold('Sur la carte'));
+  legend.push(paint(c, 'me', '@') + ' ' + APP.explorer);
+  legend.push(paint(c, 'robot', 'Q') + ' QrX16, robot mule');
+  legend.push(paint(c, 'sentinel', 'C') + ' CH2019, sentinelle');
+  legend.push(paint(c, 'heli', 'H') + ' Hélisurface');
+  if (s.snake) legend.push(paint(c, 'snake', 'S') + ' Serpent signalé');
+  legend.push(paint(c, 'done', '•') + ' parcouru  ' + paint(c, 'todo', '·') + ' à faire');
+  legend.push(paint(c, 'dune', '^') + ' crête de dune');
+
+  const scale = Math.round(1 / m.kmPerCol);
+  const rows = [
+    c.gray('╭─ ') + c.bold('Nord ↑') + c.gray(' ' + '─'.repeat(m.w - 9) + '╮'),
+    ...m.grid.map((r) => c.gray('│') + paintRow(c, r) + c.gray('│')),
+    c.gray('╰' + '─'.repeat(m.w) + '╯'),
+    ' ' + c.bwhite('├' + '─'.repeat(scale - 2) + '┤') + c.gray(' 1 km'),
+  ];
+  rows.forEach((r, i) => L.push(legend[i] ? ' ' + T.padEnd(r, m.w + 2) + '  ' + legend[i] : ' ' + r));
+  L.push('');
+
+  const [icon, color] = STATE[pos.state];
+  const info = [c.bold[color](icon + ' ' + pos.text)];
+  info.push(T.padEnd(c.gray('Position'), 12) + c.bold(`${pos.lat}, ${pos.lon}`) + c.gray(pos.km ? `  à ${fr(pos.km)} km du camp` : '  au camp'));
+  info.push(T.padEnd(c.gray('Parcours'), 12) + T.bar(c, pos.doneKm / pos.totalKm, 30, 'bgreen') + ' ' + c.bold(`${fr(pos.doneKm)} / ${fr(pos.totalKm)} km`));
+  if (pos.nextStop) {
+    const ns = pos.nextStop;
+    info.push(T.padEnd(c.gray('Prochaine'), 12) + c.bold(ns.index < stops.length - 1 ? `${ns.index} ${ns.label}` : 'camp') + c.gray(` dans ${fr(ns.km)} km, prévue à ${ns.at}`));
+  }
+  if (!s.decision.go && pos.state !== 'rentre') info.push(c.bold.red('■ ' + T.trunc(`Sortie déconseillée : ${s.decision.reasons.join(', ')}`, IN - 2)));
+  L.push(...T.box(c, info, { title: 'Sortie du soir', color }));
+  L.push('');
+  L.push(' ' + c.gray(view.simulated ? 'Revenir à l’heure réelle :' : 'Voir la sortie à une autre heure :'));
+  L.push(' ' + cmd(ctx, view.simulated ? '/carte' : '/carte/18:00'));
+  L.push(...nav(ctx));
+  return out(L);
+}
+
 function notFound(ctx, path) {
   const { c } = ctx;
   const L = header(ctx, 'Introuvable', '404');
@@ -412,4 +492,4 @@ function notFound(ctx, path) {
   return out(L);
 }
 
-module.exports = { home, meteo, checklist, missions, eau, vigilance, vigilanceResult, qg, help, notFound, header, nav, LV, WEIGHT };
+module.exports = { home, meteo, carte, checklist, missions, eau, vigilance, vigilanceResult, qg, help, notFound, header, nav, LV, WEIGHT, weight };

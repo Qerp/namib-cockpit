@@ -45,13 +45,21 @@ async function main() {
   }
   console.log(`Cible : ${base}\n`);
 
-  for (const p of ['/', '/meteo', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide', '/anim', '/?nocolor', '/anim?nocolor']) {
+  for (const p of ['/', '/meteo', '/carte', '/carte/18:00', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide', '/anim', '/?nocolor', '/carte?nocolor', '/anim?nocolor']) {
     checkText(`GET ${p}`, await req(base, p, CURL));
   }
   checkText('GET /inexistant', await req(base, '/inexistant', CURL), 404);
+  checkText('GET /carte/25:00', await req(base, '/carte/25:00', CURL), 400);
 
   const home = strip((await req(base, '/', CURL)).body);
-  ok(['/meteo', '/checklist', '/missions', '/eau', '/vigilance', '/qg'].every((p) => home.includes(p)), 'Accueil : liste des commandes');
+  ok(['/meteo', '/carte', '/checklist', '/missions', '/eau', '/vigilance', '/qg'].every((p) => home.includes(p)), 'Accueil : liste des commandes');
+
+  // carte : a 18:00 l'explorateur fait le releve a la station meteo
+  const carte = strip((await req(base, '/carte/18:00', CURL)).body);
+  ok(carte.includes('Pause : Station météo') && carte.includes('▲') && carte.includes('@'), 'Carte 18:00 : explorateur à la station météo');
+  ok(strip((await req(base, '/carte?heure=17h30', CURL)).body).includes('simulation à 17:30'), 'Carte : ?heure=17h30 accepté');
+  const webCarte = (await req(base, '/carte/18:00', BROWSER)).body;
+  ok(webCarte.includes('class="map"') && webCarte.includes('Pause : Station météo'), 'Carte web : même position');
   ok(home.includes('NAMIB') || home.includes('███'), 'Accueil : nom en ASCII');
 
   // terminal -> web

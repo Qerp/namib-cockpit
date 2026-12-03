@@ -109,8 +109,7 @@ async function run(res, ctx, s) {
     ? 'CH2019 signale un serpent à 40 m au nord-est : contourner par l’ouest.'
     : 'Périmètre dégagé : aucun danger détecté autour du camp.';
   write(T.box(c, [c.bold(msg)], { color: s.snake ? 'red' : 'green', title: 'Rapport du radar' }).join('\n') + '\n');
-  const ko = `${Math.round(bytes / 1024)} Ko`.padEnd(S.WEIGHT.length);
-  write(S.nav(ctx).join('\n').replace(S.WEIGHT, ko) + '\n');
+  write(S.nav(ctx).join('\n').replace(S.WEIGHT, S.weight(bytes)) + '\n');
   if (animate) write('\x1b[?25h');
   res.end();
 }

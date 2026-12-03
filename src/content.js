@@ -59,6 +59,16 @@ module.exports = {
     { id: 'journal', at: '20:00', cat: 'Camp', label: 'Journal de bord et envoi au QG' },
   ],
 
+  // sortie du soir, apres la grosse chaleur (x = km vers l'est, y = km vers le nord depuis le camp)
+  // arr = arrivee, dep = depart, heure du Namib
+  route: [
+    { id: 'camp', label: 'Camp de base', x: 0, y: 0, dep: '16:35' },
+    { id: 'dune', label: 'Grande dune', x: 1.1, y: 1.0, arr: '17:10', dep: '17:20', note: 'point de vue' },
+    { id: 'station', label: 'Station météo', x: 2.6, y: 0.6, arr: '18:00', dep: '18:15', note: 'relevé de 18:00', mission: 'meteo' },
+    { id: 'puits', label: 'Puits asséché', x: 2.2, y: -0.8, arr: '18:50', dep: '18:55', note: 'traces d’oryx' },
+    { id: 'retour', label: 'Camp de base', x: 0, y: 0, arr: '19:50' },
+  ],
+
   // dans le desert : 6 L par jour minimum
   eau: { goalL: 6, sizes: [25, 50, 75, 100] },
 

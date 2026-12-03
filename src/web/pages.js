@@ -1,4 +1,6 @@
 const { content } = require('../model');
+const sim = require('../sim');
+const map = require('../map');
 const APP = content.app;
 
 const esc = (s) =>
@@ -41,10 +43,16 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--li
 .tag{font-family:var(--mono);font-size:12px;border-radius:6px;padding:1px 6px;margin-right:6px}.tag.terminal{background:#3a1f43;color:#e59cf5}.tag.web{background:#1c2c4a;color:#8fb6ff}
 .spark{display:flex;align-items:flex-end;gap:2px;height:90px}.spark i{flex:1;background:var(--info);border-radius:3px 3px 0 0}.spark i.h{background:var(--warn)}.spark i.x{background:var(--alert)}.spark i.now{outline:2px solid var(--fg)}
 footer{max-width:900px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:14px}
+.mapwrap{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:start}@media(max-width:760px){.mapwrap{grid-template-columns:1fr}}
+.map{font:15px/1.15 var(--mono);background:#0d0905;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;overflow-x:auto;color:var(--muted)}
+.k-dune{color:#a8823f}.k-lee{color:#5e4c36}.k-todo{color:var(--fg)}.k-done{color:var(--ok);font-weight:700}.k-stop{color:var(--sand);font-weight:800}.k-stopdone{color:var(--ok);font-weight:800}
+.k-camp{color:#fff;font-weight:800}.k-me{background:#b545d0;color:#fff;font-weight:800;border-radius:3px}.k-robot{color:var(--info);font-weight:800}.k-sentinel{color:#8fb6ff;font-weight:800}.k-heli{color:var(--sand);font-weight:800}.k-snake{color:var(--alert);font-weight:800}
+ul.keys{list-style:none;padding:0;margin:0}ul.keys li{padding:3px 0;display:flex;gap:10px;align-items:baseline}ul.keys .sym{font-family:var(--mono);width:1.2em;text-align:center}ul.keys .t{margin-left:auto;font-family:var(--mono)}
+.info{color:var(--info)}a[aria-current]{color:var(--sand);font-weight:700}
 label.f{display:block;margin:10px 0 4px}input,select{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0f0b06;color:var(--fg)}
 `;
 
-const NAV = [['/', 'Cockpit'], ['/meteo', 'Météo'], ['/checklist', 'Sac'], ['/missions', 'Missions'], ['/eau', 'Eau'], ['/vigilance', 'Vigilance'], ['/qg', 'QG'], ['/aide', 'Terminal']];
+const NAV = [['/', 'Cockpit'], ['/meteo', 'Météo'], ['/carte', 'Carte'], ['/checklist', 'Sac'], ['/missions', 'Missions'], ['/eau', 'Eau'], ['/vigilance', 'Vigilance'], ['/qg', 'QG'], ['/aide', 'Terminal']];
 
 // refresh : les pages de suivi se rechargent seules, on voit arriver les actions faites au terminal
 const REFRESH_S = 15;
@@ -154,6 +162,51 @@ function eau(ctx, s, res) {
 <div class="term" style="margin-top:16px">${termCmd(ctx, '/eau', '-d cl=50')}</div>`);
 }
 
+const fr = (n) => String(n).replace('.', ',');
+const STATE_CLASS = { avant: 'todo', marche: 'done', pause: 'info', rentre: '' };
+
+// les cases voisines de meme genre partagent un seul <span>
+function mapHtml(m) {
+  return m.grid.map((row) => {
+    let out = '', k = null, buf = '';
+    const flush = () => { if (buf) out += k === 'sand' ? esc(buf) : `<span class="k-${k}">${esc(buf)}</span>`; buf = ''; };
+    for (const cell of row) {
+      if (cell.k !== k) { flush(); k = cell.k; }
+      buf += cell.ch;
+    }
+    flush();
+    return out;
+  }).join('\n');
+}
+
+function carte(ctx, s, view) {
+  const { pos } = view;
+  const m = map.build(pos, { w: 50, h: 17, snake: s.snake });
+  const stops = sim.STOPS;
+  const steps = stops.map((p, i) => {
+    const last = i === stops.length - 1;
+    const sym = i === 0 ? '<span class="k-camp">▲</span>' : last ? '' : `<span class="k-${pos.done > 0 && i <= pos.stop ? 'stopdone' : 'stop'}">${i}</span>`;
+    return `<li><b class="sym">${sym}</b>${esc(last ? 'Retour au camp' : p.label)}${p.note ? ` <span class="muted">· ${esc(p.note)}</span>` : ''}<span class="muted t">${i === 0 ? p.dep : p.arr}</span></li>`;
+  }).join('');
+  const keys = [['me', '@', APP.explorer], ['robot', 'Q', 'QrX16, robot mule'], ['sentinel', 'C', 'CH2019, sentinelle'], ['heli', 'H', 'Hélisurface'], ...(s.snake ? [['snake', 'S', 'Serpent signalé']] : []), ['done', '•', 'Parcouru'], ['todo', '·', 'À faire'], ['dune', '^', 'Crête de dune']]
+    .map(([k, ch, label]) => `<li><b class="sym k-${k}">${ch}</b>${esc(label)}</li>`).join('');
+  const hours = ['16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30'];
+  const links = hours.map((hh) => `<a href="/carte/${hh}"${view.simulated && pos.clock === hh ? ' aria-current="true"' : ''}>${hh}</a>`).join(' · ') + ` · <a href="/carte">maintenant</a>`;
+  const ns = pos.nextStop;
+  const done = pos.doneKm / pos.totalKm;
+  return layout(ctx, 'Carte', '/carte', `<h1>Carte de la sortie <span class="muted">${stops[0].dep} → ${stops[stops.length - 1].arr}</span></h1>${flash(view.error)}
+<div class="card"><p><strong class="${STATE_CLASS[pos.state]}">${esc(pos.text)}</strong> <span class="muted">· ${view.simulated ? `simulation à ${pos.clock}` : `${pos.clock} heure locale`}</span></p>
+<p>Position <strong>${pos.lat}, ${pos.lon}</strong> <span class="muted">${pos.km ? `à ${fr(pos.km)} km du camp` : 'au camp'}</span></p>
+<div class="bar" role="img" aria-label="${pct(done)} du parcours"><i style="width:${Math.round(done * 100)}%"></i></div>
+<p class="muted">${fr(pos.doneKm)} km parcourus sur ${fr(pos.totalKm)} km${ns ? ` · prochaine étape : ${esc(ns.index < stops.length - 1 ? ns.label : 'le camp')} dans ${fr(ns.km)} km, prévue à ${ns.at}` : ''}</p></div>
+${!s.decision.go && pos.state !== 'rentre' ? decision(s.decision) : ''}
+<div class="mapwrap"><pre class="map" role="img" aria-label="Carte de la sortie : ${esc(pos.text)}">${mapHtml(m)}</pre>
+<div><h2>Étapes</h2><ul class="keys">${steps}</ul><h2>Sur la carte</h2><ul class="keys">${keys}</ul>
+<p class="muted">Nord en haut · 1 case ≈ ${Math.round(m.kmPerCol * 1000)} m</p></div></div>
+<h2>La sortie à une autre heure</h2><p>${links}</p>
+<div class="term" style="margin-top:16px">${termCmd(ctx, '/carte/18:00')}</div>`, { refresh: !view.simulated });
+}
+
 function historyHtml(s) {
   if (!s.vigil.history.length) return '<p class="muted">Aucun contrôle reçu pour l’instant.</p>';
   return `<table><thead><tr><th>Heure</th><th>Source</th><th>Niveau</th><th>État</th><th>Réaction</th></tr></thead><tbody>${s.vigil.history.slice(0, 8).map((v) =>
@@ -175,7 +228,7 @@ function qg(ctx, s, res) {
   const v = s.vigil.last;
   return layout(ctx, 'QG', '/qg', `<h1>QG Star Command</h1>${flash(res)}
 <div class="card"><p><span class="lvl ${s.level}">${LVL[s.level]}</span> Explorateur ${esc(APP.explorer)} · ${s.alerts.length} alerte(s)</p>
-<p>Position <strong>${s.pos.lat}, ${s.pos.lon}</strong> <span class="muted">à ${s.pos.km} km du camp</span></p>
+<p>Position <strong>${s.pos.lat}, ${s.pos.lon}</strong> <span class="muted">${s.pos.km ? `à ${fr(s.pos.km)} km du camp` : 'au camp'}</span> · <a href="/carte">${esc(s.pos.text)}</a></p>
 <p>Vigilance : ${v ? `<strong>${esc(content.etats[v.etat].label)}</strong>, ${esc(v.reaction)} <span class="muted">à ${hhmm(v.t)}</span>` : '<span class="late">aucun contrôle reçu</span>'}</p>
 <p>Sac ${s.checklist.count}/${s.checklist.total} · Missions ${s.missions.count}/${s.missions.total} · ${s.sensors.pulse} bpm · ${s.sensors.bodyTemp} °C</p></div>
 <h2>Alertes actives</h2>${alertsHtml(s.alerts)}
@@ -184,7 +237,7 @@ function qg(ctx, s, res) {
 }
 
 function help(ctx) {
-  const cmds = [['', ''], ['/meteo', ''], ['/checklist', ''], ['/checklist', '-d item=radio'], ['/missions', '-d tache=panneaux'], ['/eau', '-d cl=50'], ['/vigilance', ''], ['/qg', ''], ['/anim', '']];
+  const cmds = [['', ''], ['/meteo', ''], ['/carte', ''], ['/carte/18:00', ''], ['/checklist', ''], ['/checklist', '-d item=radio'], ['/missions', '-d tache=panneaux'], ['/eau', '-d cl=50'], ['/vigilance', ''], ['/qg', ''], ['/anim', '']];
   return layout(ctx, 'Terminal', '/aide', `<h1>Le cockpit en ligne de commande</h1>
 <p>Sur le terrain, la liaison satellite est lente et chère. Tout le cockpit fonctionne aussi en texte brut, avec <code>curl</code> (sous Windows : <code>curl.exe</code>). Chaque écran pèse quelques kilo-octets.</p>
 <div class="term">${cmds.map(([p, d]) => termCmd(ctx, p, d)).join('\n')}</div>`);
@@ -194,4 +247,4 @@ function notFound(ctx) {
   return layout(ctx, 'Introuvable', '', `<h1>Page introuvable</h1><p><a href="/">Retour au cockpit</a></p>`);
 }
 
-module.exports = { home, meteo, checklist, missions, eau, vigilance, qg, help, notFound };
+module.exports = { home, meteo, carte, checklist, missions, eau, vigilance, qg, help, notFound };
