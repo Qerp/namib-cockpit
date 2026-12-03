@@ -1,0 +1,20 @@
+{
+  "name": "ndi-terminal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nuit de l'Info 2026 - application web + version terminal (defi Niort Tech)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/check.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.34.0",
+    "express": "^4.21.0"
+  }
+}

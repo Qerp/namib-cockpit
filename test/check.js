@@ -1,0 +1,94 @@
+// Verifie les regles du defi sur chaque ecran.
+//   npm test                         -> serveur local temporaire
+//   BASE=https://mon-site npm test   -> site deploye (attention : coche des elements)
+
+const { vlen } = require('../src/term/tty');
+
+const CURL = { 'User-Agent': 'curl/8.23.0', Accept: '*/*' };
+const BROWSER = { 'User-Agent': 'Mozilla/5.0 Chrome/131', Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
+const MAX_COLS = 80;
+
+let fails = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '  OK ' : '  KO '} ${msg}`); if (!cond) fails++; };
+
+async function req(base, path, headers, body) {
+  const t0 = Date.now();
+  const r = await fetch(base + path, {
+    headers: body ? { ...headers, ...FORM } : headers,
+    method: body ? 'POST' : 'GET',
+    body,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(10000),
+  });
+  const text = await r.text();
+  return { r, body: text, ms: Date.now() - t0 };
+}
+
+function checkText(name, { r, body, ms }, status = 200) {
+  ok(r.status === status, `${name} : statut ${r.status}`);
+  ok((r.headers.get('content-type') || '').startsWith('text/plain; charset=utf-8'), `${name} : text/plain; charset=utf-8`);
+  ok(!/<\/?(html|body|div|p|span|a|head|script|br)\b/i.test(body), `${name} : aucune balise HTML`);
+  // \r et ESC[nA redessinent une ligne : chaque image compte separement.
+  const widest = Math.max(...body.split(/\n|\r|\x1b\[\d+A/).map((l) => vlen(l.replace(/\x1b\[\?25[lh]/g, ''))));
+  ok(widest <= MAX_COLS, `${name} : ${widest} colonnes max`);
+  ok(ms < 10000, `${name} : ${ms} ms`);
+  ok(!body.includes('§POIDS§'), `${name} : poids affiché`);
+}
+
+const strip = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+
+async function main() {
+  let base = process.env.BASE;
+  let server;
+  if (!base) {
+    server = require('../src/app').listen(0);
+    base = `http://localhost:${server.address().port}`;
+  }
+  console.log(`Cible : ${base}\n`);
+
+  for (const p of ['/', '/meteo', '/checklist', '/missions', '/vigilance', '/qg', '/aide', '/anim', '/?nocolor', '/anim?nocolor']) {
+    checkText(`GET ${p}`, await req(base, p, CURL));
+  }
+  checkText('GET /inexistant', await req(base, '/inexistant', CURL), 404);
+
+  const home = strip((await req(base, '/', CURL)).body);
+  ok(['/meteo', '/checklist', '/missions', '/vigilance', '/qg'].every((p) => home.includes(p)), 'Accueil : liste des commandes');
+  ok(home.includes('NAMIB') || home.includes('███'), 'Accueil : nom en ASCII');
+
+  // Terminal -> web : cocher la radio
+  await req(base, '/checklist', CURL, 'retirer=radio');
+  const post = await req(base, '/checklist', CURL, 'item=radio');
+  checkText('POST /checklist item=radio', post);
+  const webCl = (await req(base, '/checklist', BROWSER)).body;
+  ok(/name="retirer" value="radio"/.test(webCl), 'Radio cochée en terminal visible côté web');
+
+  // Web -> terminal : valider une mission
+  const wpost = await req(base, '/missions', BROWSER, 'tache=panneaux');
+  ok(wpost.r.status === 200 && wpost.body.startsWith('<!DOCTYPE html>'), 'POST web /missions : page HTML');
+  const tMissions = strip((await req(base, '/missions', CURL)).body);
+  ok(/● faite\s+panneaux/.test(tMissions), 'Mission validée sur le web visible côté terminal');
+
+  // Vigilance chronometree
+  const vg = strip((await req(base, '/vigilance', CURL)).body);
+  const code = vg.match(/code=(\d{4})/)?.[1];
+  ok(!!code, `Vigilance : code émis (${code})`);
+  const vr = await req(base, '/vigilance', CURL, `code=${code}&etat=ok`);
+  checkText('POST /vigilance', vr);
+  ok(strip(vr.body).includes('EXPLORATEUR VIGILANT'), 'Vigilance : réponse rapide acceptée');
+  const qgWeb = (await req(base, '/qg', BROWSER)).body;
+  ok(qgWeb.includes('réflexes vifs'), 'Contrôle terminal visible au QG web');
+
+  // Erreurs
+  checkText('POST item inconnu', await req(base, '/checklist', CURL, 'item=licorne'), 400);
+  checkText('POST etat inconnu', await req(base, '/vigilance', CURL, 'etat=dodo'), 400);
+
+  const html = await req(base, '/', BROWSER);
+  ok(html.body.startsWith('<!DOCTYPE html>') && (html.r.headers.get('content-type') || '').includes('text/html'), 'Navigateur : site HTML normal');
+
+  server?.close();
+  console.log(fails ? `\n${fails} echec(s)` : '\nTout est vert.');
+  process.exit(fails ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

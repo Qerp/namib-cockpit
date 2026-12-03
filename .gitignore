@@ -1,0 +1,6 @@
+node_modules/
+.vercel/
+.env*
+.apercu/
+notes/.obsidian/workspace*.json
+notes/.trash/
