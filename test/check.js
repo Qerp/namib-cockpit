@@ -87,7 +87,7 @@ async function main() {
   ok(/● faite\s+panneaux/.test(tMissions), 'Mission validée sur le web visible côté terminal');
 
   // eau : terminal -> web
-  const drunk = async () => Number((await req(base, '/eau', BROWSER)).body.match(/Bu aujourd’hui<\/span><b>([\d,]+)/)?.[1].replace(',', '.'));
+  const drunk = async () => Number((await req(base, '/eau', BROWSER)).body.match(/data-bu="([\d,]+)"/)?.[1].replace(',', '.'));
   const before = await drunk();
   checkText('POST /eau cl=50', await req(base, '/eau', CURL, 'cl=50'));
   const after = await drunk();
