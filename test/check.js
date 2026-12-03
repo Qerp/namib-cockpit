@@ -45,13 +45,13 @@ async function main() {
   }
   console.log(`Cible : ${base}\n`);
 
-  for (const p of ['/', '/meteo', '/checklist', '/missions', '/vigilance', '/qg', '/aide', '/anim', '/?nocolor', '/anim?nocolor']) {
+  for (const p of ['/', '/meteo', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide', '/anim', '/?nocolor', '/anim?nocolor']) {
     checkText(`GET ${p}`, await req(base, p, CURL));
   }
   checkText('GET /inexistant', await req(base, '/inexistant', CURL), 404);
 
   const home = strip((await req(base, '/', CURL)).body);
-  ok(['/meteo', '/checklist', '/missions', '/vigilance', '/qg'].every((p) => home.includes(p)), 'Accueil : liste des commandes');
+  ok(['/meteo', '/checklist', '/missions', '/eau', '/vigilance', '/qg'].every((p) => home.includes(p)), 'Accueil : liste des commandes');
   ok(home.includes('NAMIB') || home.includes('███'), 'Accueil : nom en ASCII');
 
   // terminal -> web
@@ -66,6 +66,14 @@ async function main() {
   ok(wpost.r.status === 200 && wpost.body.startsWith('<!DOCTYPE html>'), 'POST web /missions : page HTML');
   const tMissions = strip((await req(base, '/missions', CURL)).body);
   ok(/● faite\s+panneaux/.test(tMissions), 'Mission validée sur le web visible côté terminal');
+
+  // eau : terminal -> web
+  const drunk = async () => Number((await req(base, '/eau', BROWSER)).body.match(/Bu aujourd’hui<\/span><b>([\d,]+)/)?.[1].replace(',', '.'));
+  const before = await drunk();
+  checkText('POST /eau cl=50', await req(base, '/eau', CURL, 'cl=50'));
+  const after = await drunk();
+  ok(Math.abs(after - before - 0.5) < 1e-9, `Eau bue en terminal visible côté web (${before} L -> ${after} L)`);
+  checkText('POST /eau cl=33', await req(base, '/eau', CURL, 'cl=33'), 400);
 
   // vigilance
   const vg = strip((await req(base, '/vigilance', CURL)).body);
@@ -82,6 +90,7 @@ async function main() {
   checkText('POST etat inconnu', await req(base, '/vigilance', CURL, 'etat=dodo'), 400);
 
   const html = await req(base, '/', BROWSER);
+  ok(/http-equiv="refresh"/.test(html.body), 'Cockpit web : rafraîchissement automatique');
   ok(html.body.startsWith('<!DOCTYPE html>') && (html.r.headers.get('content-type') || '').includes('text/html'), 'Navigateur : site HTML normal');
 
   server?.close();

@@ -59,6 +59,9 @@ module.exports = {
     { id: 'journal', at: '20:00', cat: 'Camp', label: 'Journal de bord et envoi au QG' },
   ],
 
+  // dans le desert : 6 L par jour minimum
+  eau: { goalL: 6, sizes: [25, 50, 75, 100] },
+
   etats: {
     ok: { label: 'En forme', level: 'ok' },
     fatigue: { label: 'Fatigué', level: 'warn' },

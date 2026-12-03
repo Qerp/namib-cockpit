@@ -26,10 +26,10 @@ function header(ctx, crumb, right = '') {
 
 function nav(ctx) {
   const { c } = ctx;
-  const items = ['/', '/meteo', '/checklist', '/missions', '/vigilance', '/qg', '/aide'];
-  const line = items.map((p) => c.bold.cyan(p)).join(c.gray(' · '));
+  const items = ['/', '/meteo', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide'];
+  const line = items.map((p) => c.bold.cyan(p)).join('  ');
   const right = c.gray('poids ' + WEIGHT);
-  return ['', T.rule(c), ' ' + T.padEnd(line, W - 15) + right, ''];
+  return ['', T.rule(c), ' ' + T.padEnd(line, W - 14) + right, ''];
 }
 
 const cmd = (ctx, path, data) => {
@@ -117,6 +117,7 @@ function home(ctx, s) {
     ['/checklist', '', `Sac de sortie : ${s.checklist.count}/${s.checklist.total} éléments vérifiés`],
     ['/checklist', '-d item=radio', 'Cocher un élément du sac (action)'],
     ['/missions', '', `Missions du jour : ${s.missions.count}/${s.missions.total} faites`],
+    ['/eau', '-d cl=50', `Boire (action) : ${s.water.litres} L / ${s.water.goalL} L aujourd’hui`],
     ['/vigilance', '', 'Test de vigilance chronométré, relayé au QG'],
     ['/qg', '', 'Vue du QG : position, alertes, journal'],
     ['/anim', '', 'Radar du camp (animation, 3 s)'],
@@ -349,6 +350,8 @@ function help(ctx) {
     ['-d reset=1', '/checklist', 'Tout revérifier'],
     ['', '/missions', 'Missions et protocoles du jour'],
     ['-d tache=ID', '/missions', 'Valider une mission'],
+    ['', '/eau', 'Hydratation et eau bue aujourd’hui'],
+    ['-d cl=50', '/eau', 'Boire (25, 50, 75 ou 100 cl)'],
     ['', '/vigilance', 'Obtenir un code de vigilance'],
     ['-d code=N -d etat=ok', '/vigilance', 'Répondre (ok, fatigue, malaise)'],
     ['', '/qg', 'Vue du QG et journal'],
@@ -361,9 +364,38 @@ function help(ctx) {
     c.bold('?nocolor') + c.gray('    à la fin d’une adresse : affichage sans couleurs'),
     c.bold('curl.exe') + c.gray('    sous Windows PowerShell, au lieu de curl'),
     c.bold('| less -R') + c.gray('   pour faire défiler un écran long'),
+    c.bold('chcp 65001') + c.gray('  si les cadres s’affichent mal sous Windows'),
     c.gray('Dans un navigateur, la même adresse affiche le site web,'),
     c.gray('avec les mêmes données : une action ici se voit là-bas.'),
   ], { title: 'Astuces', color: 'yellow' }));
+  L.push(...nav(ctx));
+  return out(L);
+}
+
+function eau(ctx, s, res) {
+  const { c } = ctx;
+  const w = s.water;
+  const L = header(ctx, 'Eau', `${w.litres} L / ${w.goalL} L aujourd’hui`);
+  L.push(...flash(ctx, res));
+  const hColor = w.hydration < 75 ? 'red' : w.hydration < 85 ? 'yellow' : 'green';
+  const dayFrac = Math.min(1, w.totalL / w.goalL);
+  const since = w.last ? `${ago(s.now, w.last.t)} (${w.last.cl} cl)` : 'rien depuis ce matin';
+  L.push(...T.box(c, [
+    T.padEnd(c.gray('Hydratation'), 16) + T.bar(c, w.hydration / 100, 40, hColor) + ' ' + c.bold[hColor](T.padStart(w.hydration + ' %', 6)),
+    T.padEnd(c.gray('Bu aujourd’hui'), 16) + T.bar(c, dayFrac, 40, 'cyan') + ' ' + c.bold.cyan(T.padStart(w.litres + ' L', 6)),
+    T.padEnd(c.gray('Dernier verre'), 16) + c.bold(since),
+    T.padEnd(c.gray('Air'), 16) + c.bold(s.sensors.air + ' °C') + c.gray(`  ·  objectif ${w.goalL} L par jour dans le désert`),
+  ], { title: 'Hydratation', color: hColor }));
+  L.push('');
+  L.push(' ' + c.bold('Boire') + c.gray('  (chaque verre remonte l’hydratation pendant 1 h 30)'));
+  for (const cl of content.eau.sizes) L.push('   ' + cmd(ctx, '/eau', `-d cl=${cl}`));
+  L.push('');
+  L.push(' ' + c.bold('Aujourd’hui'));
+  if (!w.today.length) L.push('   ' + c.gray('Aucun verre enregistré.'));
+  for (const d of w.today.slice(0, 6)) {
+    L.push(`   ${c.gray(hhmm(d.t))}  ${src(c, d.s)} ${c.bold.cyan(T.padStart(d.cl + ' cl', 6))}  ${c.cyan('█'.repeat(Math.round(d.cl / 25)))}`);
+  }
+  if (w.today.length > 6) L.push('   ' + c.gray(`+ ${w.today.length - 6} autre(s)`));
   L.push(...nav(ctx));
   return out(L);
 }
@@ -380,4 +412,4 @@ function notFound(ctx, path) {
   return out(L);
 }
 
-module.exports = { home, meteo, checklist, missions, vigilance, vigilanceResult, qg, help, notFound, header, nav, LV, WEIGHT };
+module.exports = { home, meteo, checklist, missions, eau, vigilance, vigilanceResult, qg, help, notFound, header, nav, LV, WEIGHT };

@@ -6,7 +6,28 @@ const VIG_LATE_MIN = 45; // minutes
 const LEVEL_RANK = { ok: 0, info: 1, warn: 2, alert: 3 };
 const worst = (...lv) => lv.reduce((a, b) => (LEVEL_RANK[b] > LEVEL_RANK[a] ? b : a), 'ok');
 
-const dayKey = (now) => `missions:${Math.floor((now / 3600e3 + content.app.utcOffset) / 24)}`;
+const DRINK_EFFECT_MIN = 90;
+const DRINK_LATE_MIN = 45;
+
+const localDay = (t) => Math.floor((t / 3600e3 + content.app.utcOffset) / 24);
+const dayKey = (now) => `missions:${localDay(now)}`;
+
+// chaque boisson remonte l'hydratation (50 cl = +10 pts), l'effet s'estompe en 90 min
+function water(drinks, now, base) {
+  const today = drinks.filter((d) => localDay(d.t) === localDay(now));
+  const bonus = drinks.reduce((acc, d) => {
+    const age = (now - d.t) / 60e3;
+    return age >= 0 && age < DRINK_EFFECT_MIN ? acc + (d.cl / 50) * 10 * (1 - age / DRINK_EFFECT_MIN) : acc;
+  }, 0);
+  return {
+    today,
+    totalL: today.reduce((a, d) => a + d.cl, 0) / 100,
+    litres: (today.reduce((a, d) => a + d.cl, 0) / 100).toString().replace('.', ','),
+    goalL: content.eau.goalL,
+    last: drinks[0] || null,
+    hydration: Math.round(Math.min(100, base + bonus)),
+  };
+}
 const byId = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
 const ITEMS = byId(content.checklist);
 const MISSIONS = byId(content.missions);
@@ -17,6 +38,8 @@ function computeAlerts(s) {
   if (vigil.last?.etat === 'malaise') A.push({ level: 'alert', title: 'Malaise signalé', text: 'L’explorateur a demandé de l’aide. Le QG déclenche l’assistance et QrX16 se tient prêt au retour automatique.' });
   if (m.bodyTemp >= 37.8 || m.air >= 42) A.push({ level: 'alert', title: 'Risque de coup de chaleur', text: `Air ${m.air} °C, sol ${m.ground} °C, corps ${m.bodyTemp} °C. Rester à l’ombre et boire 50 cl toutes les 30 min.` });
   else if (m.air >= 36) A.push({ level: 'warn', title: 'Forte chaleur', text: `Air ${m.air} °C. Éviter les sorties entre 11 h et 16 h.` });
+  const sinceDrink = s.water.last ? (s.now - s.water.last.t) / 60e3 : Infinity;
+  if (s.water.hydration < 80 && sinceDrink > DRINK_LATE_MIN) A.push({ level: 'warn', title: 'Hydratation basse', text: `Hydratation ${s.water.hydration} %. Boire 50 cl maintenant (page /eau).` });
   if (s.snake) A.push({ level: 'warn', title: 'Serpent près du camp', text: 'CH2019 a détecté un serpent à 40 m au nord-est. Antivenin dans la trousse de secours.' });
   if (f[0].sand) A.push({ level: 'alert', title: 'Tempête de sable aujourd’hui', text: `Vent jusqu’à ${f[0].wind} km/h. Sortie interdite, abri fermé.` });
   else if (f[1].sand) A.push({ level: 'warn', title: 'Tempête de sable demain', text: `Vent prévu à ${f[1].wind} km/h. Préparer l’abri et protéger les panneaux.` });
@@ -39,15 +62,18 @@ function decide(s) {
 }
 
 async function snapshot(now = Date.now()) {
-  const [checked, done, vigs, log] = await Promise.all([
+  const [checked, done, vigs, log, drinks] = await Promise.all([
     store.members('checklist'),
     store.members(dayKey(now)),
     store.list('vigilance', 10),
     store.list('log', 12),
+    store.list('eau', 60),
   ]);
   const ck = new Set(checked);
   const dn = new Set(done);
-  const sensors = sim.sensors(now);
+  const raw = sim.sensors(now);
+  const w = water(drinks, now, raw.hydration);
+  const sensors = { ...raw, hydration: w.hydration };
   const items = content.checklist.map((x) => ({ ...x, checked: ck.has(x.id) }));
   const s = {
     now,
@@ -70,6 +96,7 @@ async function snapshot(now = Date.now()) {
       }),
     },
     vigil: { last: vigs[0] || null, history: vigs },
+    water: w,
     log,
   };
   s.missions.count = s.missions.items.filter((x) => x.done).length;
@@ -118,6 +145,14 @@ async function missionAction(body, source) {
   return { ok: true, level: 'ok', msg: `${m.label} : faite.` };
 }
 
+async function waterAction(body, source) {
+  const cl = Number(String(body.cl ?? body.boire ?? '50').trim());
+  if (!content.eau.sizes.includes(cl)) return { ok: false, level: 'warn', msg: `Quantité invalide. Choix : ${content.eau.sizes.join(', ')} cl.` };
+  await store.push('eau', { t: Date.now(), s: source, cl }, 60);
+  await logAction(source, 'ok', `Eau : +${cl} cl`);
+  return { ok: true, level: 'ok', msg: `+${cl} cl d’eau. L’hydratation remonte.` };
+}
+
 // on chronometre le temps entre l'affichage du code et la reponse
 async function vigilanceChallenge() {
   const code = String(1000 + Math.floor(Math.random() * 9000));
@@ -149,4 +184,4 @@ async function vigilanceAction(body, source) {
   return { ok: true, level, msg: `Contrôle transmis au QG : ${content.etats[etat].label}, ${reaction}${delay != null ? ` en ${delay} s` : ''}.`, entry };
 }
 
-module.exports = { content, snapshot, checklistAction, missionAction, vigilanceChallenge, vigilanceAction, worst, LEVEL_RANK };
+module.exports = { content, snapshot, checklistAction, missionAction, waterAction, vigilanceChallenge, vigilanceAction, worst, LEVEL_RANK };

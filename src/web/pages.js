@@ -44,15 +44,20 @@ footer{max-width:900px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
 label.f{display:block;margin:10px 0 4px}input,select{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0f0b06;color:var(--fg)}
 `;
 
-const NAV = [['/', 'Cockpit'], ['/meteo', 'Météo'], ['/checklist', 'Sac'], ['/missions', 'Missions'], ['/vigilance', 'Vigilance'], ['/qg', 'QG'], ['/aide', 'Terminal']];
+const NAV = [['/', 'Cockpit'], ['/meteo', 'Météo'], ['/checklist', 'Sac'], ['/missions', 'Missions'], ['/eau', 'Eau'], ['/vigilance', 'Vigilance'], ['/qg', 'QG'], ['/aide', 'Terminal']];
 
-function layout(ctx, title, path, body) {
+// refresh : les pages de suivi se rechargent seules, on voit arriver les actions faites au terminal
+const REFRESH_S = 15;
+
+function layout(ctx, title, path, body, { refresh = false } = {}) {
+  const meta = refresh ? `<meta http-equiv="refresh" content="${REFRESH_S};url=${path}">` : '';
+  const live = refresh ? `<p class="muted live">Mise à jour automatique toutes les ${REFRESH_S} s</p>` : '';
   return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${meta}
 <title>${esc(title)} · ${esc(APP.name)}</title><style>${CSS}</style></head>
 <body><header class="top"><a class="brand" href="/">NAMIB</a>
 <nav aria-label="Navigation principale">${NAV.map(([h, l]) => `<a href="${h}"${h === path ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav></header>
-<main>${body}</main>
+<main>${body}${live}</main>
 <footer>${esc(APP.team)} · Nuit de l'Info 2026 · Liaison satellite lente ? Le même cockpit en texte brut :
 <code>curl -sL ${esc(ctx.base)}</code></footer></body></html>`;
 }
@@ -91,7 +96,7 @@ ${metric('Pouls', m.pulse, 'bpm', lv(m.pulse, 95, 110))}${metric('Corps', m.body
 ${decision(s.decision)}
 <h2>Alertes</h2>${alertsHtml(s.alerts)}
 <h2>Aussi dans un terminal</h2>
-<div class="term">${termCmd(ctx, '')}\n${termCmd(ctx, '/checklist', '-d item=radio')}</div>`);
+<div class="term">${termCmd(ctx, '')}\n${termCmd(ctx, '/checklist', '-d item=radio')}</div>`, { refresh: true });
 }
 
 function meteo(ctx, s) {
@@ -137,6 +142,18 @@ function missions(ctx, s, res) {
 <div class="term" style="margin-top:16px">${termCmd(ctx, '/missions', '-d tache=panneaux')}</div>`);
 }
 
+function eau(ctx, s, res) {
+  const w = s.water;
+  const buttons = content.eau.sizes.map((cl) => `<form method="post" action="/eau" style="display:inline-block;margin:0 8px 8px 0"><input type="hidden" name="cl" value="${cl}"><button type="submit">+ ${cl} cl</button></form>`).join('');
+  const rows = w.today.map((d) => `<tr><td>${hhmm(d.t)}</td><td><span class="tag ${d.s}">${d.s}</span></td><td><strong>${d.cl} cl</strong></td></tr>`).join('');
+  return layout(ctx, 'Eau', '/eau', `<h1>Hydratation</h1>${flash(res)}
+<div class="grid">${metric('Hydratation', w.hydration, '%', w.hydration < 75 ? 'alert' : w.hydration < 85 ? 'warn' : '')}${metric('Bu aujourd’hui', w.litres, 'L')}${metric('Objectif', w.goalL, 'L')}${metric('Air', s.sensors.air, '°C')}</div>
+<div class="bar" style="margin:14px 0" role="img" aria-label="${pct(Math.min(1, w.totalL / w.goalL))} de l’objectif"><i style="width:${Math.round(Math.min(1, w.totalL / w.goalL) * 100)}%;background:var(--info)"></i></div>
+<h2>Boire</h2><p class="muted">Chaque verre remonte l’hydratation pendant 1 h 30.</p>${buttons}
+<h2>Aujourd’hui</h2>${rows ? `<table><thead><tr><th>Heure</th><th>Source</th><th>Quantité</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">Aucun verre enregistré.</p>'}
+<div class="term" style="margin-top:16px">${termCmd(ctx, '/eau', '-d cl=50')}</div>`);
+}
+
 function historyHtml(s) {
   if (!s.vigil.history.length) return '<p class="muted">Aucun contrôle reçu pour l’instant.</p>';
   return `<table><thead><tr><th>Heure</th><th>Source</th><th>Niveau</th><th>État</th><th>Réaction</th></tr></thead><tbody>${s.vigil.history.slice(0, 8).map((v) =>
@@ -163,11 +180,11 @@ function qg(ctx, s, res) {
 <p>Sac ${s.checklist.count}/${s.checklist.total} · Missions ${s.missions.count}/${s.missions.total} · ${s.sensors.pulse} bpm · ${s.sensors.bodyTemp} °C</p></div>
 <h2>Alertes actives</h2>${alertsHtml(s.alerts)}
 <h2>Vigilance</h2>${historyHtml(s)}
-<h2>Journal <span class="muted">(web et terminal)</span></h2><ul>${s.log.map((e) => `<li><span class="tag ${e.s}">${e.s}</span>${hhmm(e.t)} · ${esc(e.text)}</li>`).join('') || '<li class="muted">Rien pour l’instant.</li>'}</ul>`);
+<h2>Journal <span class="muted">(web et terminal)</span></h2><ul>${s.log.map((e) => `<li><span class="tag ${e.s}">${e.s}</span>${hhmm(e.t)} · ${esc(e.text)}</li>`).join('') || '<li class="muted">Rien pour l’instant.</li>'}</ul>`, { refresh: true });
 }
 
 function help(ctx) {
-  const cmds = [['', ''], ['/meteo', ''], ['/checklist', ''], ['/checklist', '-d item=radio'], ['/missions', '-d tache=panneaux'], ['/vigilance', ''], ['/qg', ''], ['/anim', '']];
+  const cmds = [['', ''], ['/meteo', ''], ['/checklist', ''], ['/checklist', '-d item=radio'], ['/missions', '-d tache=panneaux'], ['/eau', '-d cl=50'], ['/vigilance', ''], ['/qg', ''], ['/anim', '']];
   return layout(ctx, 'Terminal', '/aide', `<h1>Le cockpit en ligne de commande</h1>
 <p>Sur le terrain, la liaison satellite est lente et chère. Tout le cockpit fonctionne aussi en texte brut, avec <code>curl</code> (sous Windows : <code>curl.exe</code>). Chaque écran pèse quelques kilo-octets.</p>
 <div class="term">${cmds.map(([p, d]) => termCmd(ctx, p, d)).join('\n')}</div>`);
@@ -177,4 +194,4 @@ function notFound(ctx) {
   return layout(ctx, 'Introuvable', '', `<h1>Page introuvable</h1><p><a href="/">Retour au cockpit</a></p>`);
 }
 
-module.exports = { home, meteo, checklist, missions, vigilance, qg, help, notFound };
+module.exports = { home, meteo, checklist, missions, eau, vigilance, qg, help, notFound };

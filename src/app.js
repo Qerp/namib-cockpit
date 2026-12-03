@@ -49,6 +49,7 @@ app.get('/', h(async (req, res) => send(req, res, 'home', [await model.snapshot(
 app.get(['/meteo', '/météo'], h(async (req, res) => send(req, res, 'meteo', [await model.snapshot()])));
 app.get(['/checklist', '/sac'], h(async (req, res) => send(req, res, 'checklist', [await model.snapshot()])));
 app.get('/missions', h(async (req, res) => send(req, res, 'missions', [await model.snapshot()])));
+app.get('/eau', h(async (req, res) => send(req, res, 'eau', [await model.snapshot()])));
 app.get('/qg', h(async (req, res) => send(req, res, 'qg', [await model.snapshot()])));
 app.get(['/aide', '/help'], (req, res) => send(req, res, 'help', []));
 
@@ -68,6 +69,11 @@ app.post('/missions', h(async (req, res) => {
   send(req, res, 'missions', [await model.snapshot(), r], r.ok ? 200 : 400);
 }));
 
+app.post('/eau', h(async (req, res) => {
+  const r = await model.waterAction(req.body || {}, source(req));
+  send(req, res, 'eau', [await model.snapshot(), r], r.ok ? 200 : 400);
+}));
+
 app.post('/vigilance', h(async (req, res) => {
   const r = await model.vigilanceAction(req.body || {}, source(req));
   const s = await model.snapshot();
@@ -84,7 +90,7 @@ app.get('/anim', h(async (req, res) => {
   await anim.run(res, req.ctx, s);
 }));
 
-app.get('/sante', (req, res) => res.type('text/plain').send(`ok ${require('./store').backend}\n`));
+app.get('/sante', (req, res) => res.type('text/plain').send(`ok ${require('./store').backend()}\n`));
 
 app.use((req, res) => send(req, res, 'notFound', [req.path], 404));
 

@@ -24,6 +24,8 @@ curl -sL URL/checklist                        sac de sortie
 curl -sL -d item=radio URL/checklist          ACTION : cocher (retirer=ID, reset=1)
 curl -sL URL/missions                         missions du jour
 curl -sL -d tache=panneaux URL/missions       ACTION : valider (annuler=ID)
+curl -sL URL/eau                              hydratation, eau bue aujourd’hui
+curl -sL -d cl=50 URL/eau                     ACTION : boire (25, 50, 75 ou 100 cl)
 curl -sL URL/vigilance                        code de vigilance chronométré
 curl -sL -d code=N -d etat=ok URL/vigilance   ACTION : répondre (ok, fatigue, malaise)
 curl -sL URL/qg                               vue du QG + journal web/terminal
