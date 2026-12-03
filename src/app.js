@@ -52,8 +52,14 @@ app.get(['/meteo', '/m%C3%A9t%C3%A9o'],h(async (req, res) => send(req, res, 'met
 // /carte/18:00 (ou ?heure=18:00) : la sortie a une autre heure
 // le chemin evite le ? que zsh prend pour un joker
 app.get(['/carte', '/carte/:heure'], h(async (req, res) => {
-  const s = await model.snapshot();
   const asked = req.params.heure ?? req.query.heure;
+  // une image du rejeu de la sortie sur le site (pas besoin de redis)
+  if ('frame' in req.query) {
+    const hour = sim.parseHour(asked ?? '');
+    if (hour == null) return res.status(400).json({ error: 'heure invalide' });
+    return res.json(web.carteFrame(sim.position(Date.now(), hour)));
+  }
+  const s = await model.snapshot();
   if (asked == null || asked === '') return send(req, res, 'carte', [s, { pos: s.pos }]);
   const hour = sim.parseHour(asked);
   if (hour == null) {
@@ -66,7 +72,8 @@ app.get(['/checklist', '/sac'], h(async (req, res) => send(req, res, 'checklist'
 app.get('/missions', h(async (req, res) => send(req, res, 'missions', [await model.snapshot()])));
 app.get('/eau', h(async (req, res) => send(req, res, 'eau', [await model.snapshot()])));
 app.get('/qg', h(async (req, res) => send(req, res, 'qg', [await model.snapshot()])));
-app.get(['/aide', '/help'], (req, res) => send(req, res, 'help', []));
+// le site montre l'accueil du terminal : il lui faut les donnees
+app.get(['/aide', '/help'], h(async (req, res) => send(req, res, 'help', req.ctx.term ? [] : [await model.snapshot()])));
 
 app.get('/vigilance', h(async (req, res) => {
   const [s, code] = await Promise.all([model.snapshot(), model.vigilanceChallenge()]);

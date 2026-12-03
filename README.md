@@ -14,6 +14,7 @@ Le cockpit sert aussi en texte brut : sur une liaison satellite lente, quelques 
 
 Textes et listes : [`src/content.js`](src/content.js). Capteurs simulés : [`src/sim.js`](src/sim.js).
 Le web et le terminal lisent les mêmes données via [`src/model.js`](src/model.js).
+Sur le site, le haut de chaque page est un paysage du Namib dessiné à l’heure réelle là-bas : ciel, soleil ou lune, dunes éclairées du bon côté, et l’explorateur à sa place sur la sortie du soir ([`src/web/scene.js`](src/web/scene.js)). Sur `/carte`, le bouton « Rejouer la sortie » fait défiler la sortie de 16:30 à 20:00.
 
 ## Écrans terminal
 
