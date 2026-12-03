@@ -2,7 +2,7 @@
 
 Ce qu'il faut faire, dans l'ordre, pour que le jury puisse taper sa commande et tomber sur notre application.
 
-> **Où on en est (3 décembre, 22 h 20, heure de Paris)** : le site est en ligne sur **https://namib-cockpit.vercel.app**, la base Redis est branchée (`/sante` répond `ok redis`), `npm test` est vert sur l'adresse en ligne et les trois commandes du rendu ont été jouées. Les étapes 1 et 2 sont faites, sauf le test en 4G. Reste l'étape 3 : déposer le texte ci-dessous, avec le nom de l'équipe et l'e-mail de contact.
+> **Où on en est (3 décembre, 22 h 20, heure de Paris)** : le site est en ligne sur **https://namib-cockpit.vercel.app**, la base Redis est branchée (`/sante` répond `ok redis`), `npm test` est vert sur l'adresse en ligne et les trois commandes du rendu ont été jouées. Les étapes 1 et 2 sont faites, sauf le test en 4G. L'équipe « Agents IA » est bien dans la liste « Ils relèvent le défi » (vérifié le 3 décembre). Reste l'étape 3 : déposer le texte ci-dessous avec l'e-mail de contact.
 
 ## Les heures à retenir
 
@@ -91,7 +91,7 @@ Pour repartir d'un sac vide avant le rendu : `curl.exe -sL -d reset=1 URL/checkl
 
 ### Texte prêt à coller
 
-L'adresse est déjà remplie. Il reste à compléter l'équipe et le contact.
+L'adresse et l'équipe sont remplies. Il reste à mettre l'e-mail de contact.
 
 ```
 Adresse de la racine : https://namib-cockpit.vercel.app
@@ -104,8 +104,8 @@ Commandes à lancer, dans cet ordre :
 3. curl -sL --max-time 10 https://namib-cockpit.vercel.app/qg
    Le QG voit l'action dans son journal, marquée « terminal » (le site écrit au même endroit).
 
-Équipe : NOM DE L'ÉQUIPE
-Contact pour le lot : ADRESSE E-MAIL
+Équipe : Agents IA
+Contact pour le lot : e-mail de Noa Bonello (pas écrit ici : le dépôt est public)
 ```
 
 Pourquoi ces trois-là : la racine est déjà lue par la commande officielle (l'accueil liste toutes les commandes). Les trois commandes montrent ensuite le parcours et le panache (la carte), l'interaction (le sac), puis son effet vu depuis le QG. Aucune ne contient de `?`, que zsh (Mac) refuserait sans guillemets.
