@@ -5,6 +5,7 @@ const APP = content.app;
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const fr = (n) => String(n).replace('.', ',');
 const pct = (f) => `${Math.round((f || 0) * 100)} %`;
 const LVL = { ok: 'OK', info: 'Info', warn: 'Attention', alert: 'Alerte' };
 const hhmm = (t) => {
@@ -87,7 +88,7 @@ function alertsHtml(alerts) {
 }
 
 function metric(label, value, unit, level = '') {
-  return `<div class="m ${level}"><span>${label}</span><b>${esc(value)} <small>${unit}</small></b></div>`;
+  return `<div class="m ${level}"><span>${label}</span><b>${esc(fr(value))} <small>${unit}</small></b></div>`;
 }
 
 function home(ctx, s) {
@@ -110,10 +111,10 @@ ${decision(s.decision)}
 function meteo(ctx, s) {
   const m = s.sensors;
   const H = s.hourly, lo = Math.min(...H), hi = Math.max(...H), now = Math.floor(m.hour);
-  const bars = H.map((v, h) => `<i class="${v >= 42 ? 'x' : v >= 36 ? 'h' : ''}${h === now ? ' now' : ''}" style="height:${Math.round(15 + ((v - lo) / (hi - lo || 1)) * 85)}%" title="${h} h : ${v} °C"></i>`).join('');
+  const bars = H.map((v, h) => `<i class="${v >= 42 ? 'x' : v >= 36 ? 'h' : ''}${h === now ? ' now' : ''}" style="height:${Math.round(15 + ((v - lo) / (hi - lo || 1)) * 85)}%" title="${h} h : ${fr(v)} °C"></i>`).join('');
   return layout(ctx, 'Météo', '/meteo', `<h1>Météo du camp</h1>
 <div class="grid">${metric('Air', m.air, '°C')}${metric('Sol', m.ground, '°C')}${metric('Humidité', m.humidity, '%')}${metric('Vent', m.wind, 'km/h')}${metric('UV', m.uv, '')}</div>
-<h2>Température de l’air aujourd’hui <span class="muted">(min ${lo} °C, max ${hi} °C)</span></h2>
+<h2>Température de l’air aujourd’hui <span class="muted">(min ${fr(lo)} °C, max ${fr(hi)} °C)</span></h2>
 <div class="card"><div class="spark" role="img" aria-label="Courbe de température sur 24 heures">${bars}</div><div class="muted" style="display:flex;justify-content:space-between"><span>0 h</span><span>12 h</span><span>23 h</span></div></div>
 <h2>Prévisions</h2><table><thead><tr><th>Jour</th><th>Ciel</th><th>Min</th><th>Max</th><th>Vent</th><th>Risque</th></tr></thead><tbody>
 ${s.forecast.map((f) => `<tr><td><strong>${esc(f.label)}</strong></td><td>${esc(f.sky)}</td><td>${f.min}°</td><td><strong>${f.max}°</strong></td><td>${f.wind} km/h</td><td class="${f.risk === 'élevé' ? 'late' : f.risk === 'modéré' ? '' : 'done'}">${f.risk}</td></tr>`).join('')}
@@ -162,7 +163,6 @@ function eau(ctx, s, res) {
 <div class="term" style="margin-top:16px">${termCmd(ctx, '/eau', '-d cl=50')}</div>`);
 }
 
-const fr = (n) => String(n).replace('.', ',');
 const STATE_CLASS = { avant: 'todo', marche: 'done', pause: 'info', rentre: '' };
 
 // les cases voisines de meme genre partagent un seul <span>
@@ -230,14 +230,14 @@ function qg(ctx, s, res) {
 <div class="card"><p><span class="lvl ${s.level}">${LVL[s.level]}</span> Explorateur ${esc(APP.explorer)} · ${s.alerts.length} alerte(s)</p>
 <p>Position <strong>${s.pos.lat}, ${s.pos.lon}</strong> <span class="muted">${s.pos.km ? `à ${fr(s.pos.km)} km du camp` : 'au camp'}</span> · <a href="/carte">${esc(s.pos.text)}</a></p>
 <p>Vigilance : ${v ? `<strong>${esc(content.etats[v.etat].label)}</strong>, ${esc(v.reaction)} <span class="muted">à ${hhmm(v.t)}</span>` : '<span class="late">aucun contrôle reçu</span>'}</p>
-<p>Sac ${s.checklist.count}/${s.checklist.total} · Missions ${s.missions.count}/${s.missions.total} · ${s.sensors.pulse} bpm · ${s.sensors.bodyTemp} °C</p></div>
+<p>Sac ${s.checklist.count}/${s.checklist.total} · Missions ${s.missions.count}/${s.missions.total} · ${s.sensors.pulse} bpm · ${fr(s.sensors.bodyTemp)} °C</p></div>
 <h2>Alertes actives</h2>${alertsHtml(s.alerts)}
 <h2>Vigilance</h2>${historyHtml(s)}
 <h2>Journal <span class="muted">(web et terminal)</span></h2><ul>${s.log.map((e) => `<li><span class="tag ${e.s}">${e.s}</span>${hhmm(e.t)} · ${esc(e.text)}</li>`).join('') || '<li class="muted">Rien pour l’instant.</li>'}</ul>`, { refresh: true });
 }
 
 function help(ctx) {
-  const cmds = [['', ''], ['/meteo', ''], ['/carte', ''], ['/carte/18:00', ''], ['/checklist', ''], ['/checklist', '-d item=radio'], ['/missions', '-d tache=panneaux'], ['/eau', '-d cl=50'], ['/vigilance', ''], ['/qg', ''], ['/anim', '']];
+  const cmds = [['', ''], ['/meteo', ''], ['/carte', ''], ['/carte/18:00', ''], ['/checklist', ''], ['/checklist', '-d item=radio'], ['/missions', '-d tache=panneaux'], ['/eau', '-d cl=50'], ['/vigilance', ''], ['/qg', ''], ['/radar', ''], ['/anim', '']];
   return layout(ctx, 'Terminal', '/aide', `<h1>Le cockpit en ligne de commande</h1>
 <p>Sur le terrain, la liaison satellite est lente et chère. Tout le cockpit fonctionne aussi en texte brut, avec <code>curl</code> (sous Windows : <code>curl.exe</code>). Chaque écran pèse quelques kilo-octets.</p>
 <div class="term">${cmds.map(([p, d]) => termCmd(ctx, p, d)).join('\n')}</div>`);

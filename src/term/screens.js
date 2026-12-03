@@ -67,7 +67,7 @@ function gauge(c, v, [warn, alert], color = 'green') {
 }
 
 function metric(c, label, value, unit, frac, color) {
-  return T.padEnd(c.gray(label), 12) + c.bold[color](T.padStart(String(value), 5)) + ' ' + T.padEnd(c.gray(unit), 5) + T.bar(c, frac, 12, color);
+  return T.padEnd(c.gray(label), 12) + c.bold[color](T.padStart(T.fr(value), 5)) + ' ' + T.padEnd(c.gray(unit), 5) + T.bar(c, frac, 12, color);
 }
 
 function decisionLine(ctx, d) {
@@ -125,7 +125,8 @@ function home(ctx, s) {
     ['/eau', '-d cl=50', `Boire (action) : ${s.water.litres} L / ${s.water.goalL} L aujourd’hui`],
     ['/vigilance', '', 'Test de vigilance chronométré, relayé au QG'],
     ['/qg', '', 'Vue du QG : position, alertes, journal'],
-    ['/anim', '', 'Radar du camp (animation, 3 s)'],
+    ['/radar', '', 'Radar du camp : robots, hélisurface, serpent'],
+    ['/anim', '', 'Le même radar, animé (3 s, en direct)'],
     ['/aide', '', 'Toutes les commandes'],
   ];
   const lines = rows.map(([p, d, txt]) => {
@@ -145,7 +146,7 @@ function meteo(ctx, s) {
   const m = s.sensors;
   const L = header(ctx, 'Météo', `${m.clock} heure locale`);
   L.push(...T.box(c, [
-    `${c.gray('Air')} ${c.bold.byellow(m.air + ' °C')}   ${c.gray('Sol')} ${c.bold.bred(m.ground + ' °C')}   ${c.gray('Humidité')} ${c.bold(m.humidity + ' %')}   ${c.gray('Vent')} ${c.bold(m.wind + ' km/h')}   ${c.gray('UV')} ${c.bold(String(m.uv))}`,
+    `${c.gray('Air')} ${c.bold.byellow(T.fr(m.air) + ' °C')}   ${c.gray('Sol')} ${c.bold.bred(T.fr(m.ground) + ' °C')}   ${c.gray('Humidité')} ${c.bold(m.humidity + ' %')}   ${c.gray('Vent')} ${c.bold(m.wind + ' km/h')}   ${c.gray('UV')} ${c.bold(String(m.uv))}`,
   ], { title: 'Maintenant au camp', color: 'yellow' }));
   L.push('');
 
@@ -154,7 +155,7 @@ function meteo(ctx, s) {
   const lo = Math.min(...H), hi = Math.max(...H);
   const now = Math.floor(m.hour);
   const rowsN = 4;
-  L.push(' ' + c.bold('Température de l’air aujourd’hui') + c.gray(`  min ${lo} °C · max ${hi} °C`));
+  L.push(' ' + c.bold('Température de l’air aujourd’hui') + c.gray(`  min ${T.fr(lo)} °C · max ${T.fr(hi)} °C`));
   for (let r = rowsN - 1; r >= 0; r--) {
     let line = '';
     H.forEach((v, h) => {
@@ -323,7 +324,7 @@ function qg(ctx, s) {
     T.padEnd(c.gray('Vigilance'), 16) + (v ? c.bold(content.etats[v.etat].label) + c.gray(`, ${v.reaction}, ${ago(s.now, v.t)}`) : c.yellow('aucun contrôle reçu')),
     T.padEnd(c.gray('Sac de sortie'), 16) + T.bar(c, s.checklist.count / s.checklist.total, 20, 'green') + c.gray(` ${s.checklist.count}/${s.checklist.total}`),
     T.padEnd(c.gray('Missions'), 16) + T.bar(c, s.missions.count / s.missions.total, 20, 'cyan') + c.gray(` ${s.missions.count}/${s.missions.total}`),
-    T.padEnd(c.gray('Constantes'), 16) + c.bold(`${s.sensors.pulse} bpm · ${s.sensors.bodyTemp} °C · hydratation ${s.sensors.hydration} %`),
+    T.padEnd(c.gray('Constantes'), 16) + c.bold(`${s.sensors.pulse} bpm · ${T.fr(s.sensors.bodyTemp)} °C · hydratation ${s.sensors.hydration} %`),
   ];
   L.push(...T.box(c, status, { title: `Explorateur ${APP.explorer}`, color: LV[s.level].color }));
   L.push('');
@@ -363,9 +364,10 @@ function help(ctx) {
     ['', '/vigilance', 'Obtenir un code de vigilance'],
     ['-d code=N -d etat=ok', '/vigilance', 'Répondre (ok, fatigue, malaise)'],
     ['', '/qg', 'Vue du QG et journal'],
-    ['', '/anim', 'Radar animé du camp (3 s)'],
+    ['', '/radar', 'Radar du camp : robots, serpent'],
+    ['', '/anim', 'Le même radar, animé (3 s)'],
   ];
-  L.push(...T.box(c, rows.map(([d, p, t]) => T.padEnd(c.yellow(d), 21) + ' ' + T.padEnd(c.bold.cyan(p), 11) + ' ' + c.gray(T.trunc(t, IN - 34))), { title: 'curl -sL [options] URL/chemin', color: 'cyan' }));
+  L.push(...T.box(c, rows.map(([d, p, t]) => T.padEnd(c.yellow(d), 21) + ' ' + T.padEnd(c.bold.cyan(p), 12) + ' ' + c.gray(T.trunc(t, IN - 35))), { title: 'curl -sL [options] URL/chemin', color: 'cyan' }));
   L.push(' ' + c.gray('URL = ') + c.cyan(ctx.base));
   L.push('');
   L.push(...T.box(c, [
@@ -393,7 +395,7 @@ function eau(ctx, s, res) {
     T.padEnd(c.gray('Hydratation'), 16) + T.bar(c, w.hydration / 100, 40, hColor) + ' ' + c.bold[hColor](T.padStart(w.hydration + ' %', 6)),
     T.padEnd(c.gray('Bu aujourd’hui'), 16) + T.bar(c, dayFrac, 40, 'cyan') + ' ' + c.bold.cyan(T.padStart(w.litres + ' L', 6)),
     T.padEnd(c.gray('Dernier verre'), 16) + c.bold(since),
-    T.padEnd(c.gray('Air'), 16) + c.bold(s.sensors.air + ' °C') + c.gray(`  ·  objectif ${w.goalL} L par jour dans le désert`),
+    T.padEnd(c.gray('Air'), 16) + c.bold(T.fr(s.sensors.air) + ' °C') + c.gray(`  ·  objectif ${w.goalL} L par jour dans le désert`),
   ], { title: 'Hydratation', color: hColor }));
   L.push('');
   L.push(' ' + c.bold('Boire') + c.gray('  (chaque verre remonte l’hydratation pendant 1 h 30)'));

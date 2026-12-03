@@ -31,7 +31,11 @@ Avant, ouvrir `URL/qg` dans un navigateur à côté : la page se recharge toute 
 
 ## 4. Panache
 ```
+curl -sL URL/radar
 curl -sL URL/anim
+```
+Le jury lit d'abord une copie où seules les couleurs sont rendues : les images de `/anim` s'y empilent. `/radar` donne la même image, fixe, propre dans cette copie. `/anim` est pour la démo en direct.
+```
 ```
 
 ## Remettre à zéro avant la démo

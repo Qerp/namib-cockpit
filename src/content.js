@@ -14,10 +14,10 @@ module.exports = {
     ],
     bannerSide: [
       '',
-      'COCKPIT DE L’EXPLORATEUR',
+      'NAMIB COCKPIT',
+      'Le cockpit de l’explorateur',
       'Mission « Seul dans le Namib »',
       '121 jours, un homme, un désert',
-      '',
       '',
     ],
     // 3 lignes (regle du defi)

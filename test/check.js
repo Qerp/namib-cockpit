@@ -34,6 +34,11 @@ function checkText(name, { r, body, ms }, status = 200) {
   ok(!body.includes('§POIDS§'), `${name} : poids affiché`);
 }
 
+function checkTextStatus(name, { r, body }, status) {
+  ok(r.status === status, `${name} : statut ${r.status}`);
+  ok((r.headers.get('content-type') || '').startsWith('text/plain') && !/<html/i.test(body), `${name} : réponse en texte`);
+}
+
 const strip = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 
 async function main() {
@@ -45,7 +50,7 @@ async function main() {
   }
   console.log(`Cible : ${base}\n`);
 
-  for (const p of ['/', '/meteo', '/carte', '/carte/18:00', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide', '/anim', '/?nocolor', '/carte?nocolor', '/anim?nocolor']) {
+  for (const p of ['/', '/meteo', '/carte', '/carte/18:00', '/checklist', '/missions', '/eau', '/vigilance', '/qg', '/aide', '/radar', '/anim', '/?nocolor', '/carte?nocolor', '/anim?nocolor']) {
     checkText(`GET ${p}`, await req(base, p, CURL));
   }
   checkText('GET /inexistant', await req(base, '/inexistant', CURL), 404);
@@ -60,7 +65,13 @@ async function main() {
   ok(strip((await req(base, '/carte?heure=17h30', CURL)).body).includes('simulation à 17:30'), 'Carte : ?heure=17h30 accepté');
   const webCarte = (await req(base, '/carte/18:00', BROWSER)).body;
   ok(webCarte.includes('class="map"') && webCarte.includes('Pause : Station météo'), 'Carte web : même position');
-  ok(home.includes('NAMIB') || home.includes('███'), 'Accueil : nom en ASCII');
+  ok(home.includes('███') && /namib cockpit/i.test(home), 'Accueil : nom en ASCII et en clair');
+  ok(/Le propos[^\n]*\n(│[^\n]*\n){3}╰/.test(home), 'Accueil : propos en 3 lignes');
+  ok(!/\x1b\[\d+A/.test((await req(base, '/radar', CURL)).body), 'Radar fixe : aucun déplacement de curseur (copie enregistrée)');
+
+  // erreurs du client : en texte, pas en 500
+  checkTextStatus('GET /carte/%E0', await req(base, '/carte/%E0', CURL), 400);
+  checkTextStatus('POST 5 Ko', await req(base, '/checklist', CURL, 'item=' + 'x'.repeat(5000)), 413);
 
   // terminal -> web
   await req(base, '/checklist', CURL, 'retirer=radio');

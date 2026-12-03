@@ -45,7 +45,7 @@ const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(
 const source = (req) => (req.ctx.term ? 'terminal' : 'web');
 
 app.get('/', h(async (req, res) => send(req, res, 'home', [await model.snapshot()])));
-app.get(['/meteo', '/météo'], h(async (req, res) => send(req, res, 'meteo', [await model.snapshot()])));
+app.get(['/meteo', '/m%C3%A9t%C3%A9o'],h(async (req, res) => send(req, res, 'meteo', [await model.snapshot()])));
 // /carte/18:00 (ou ?heure=18:00) : la sortie a une autre heure
 // le chemin evite le ? que zsh prend pour un joker
 app.get(['/carte', '/carte/:heure'], h(async (req, res) => {
@@ -93,23 +93,30 @@ app.post('/vigilance', h(async (req, res) => {
   res.status(r.ok ? 200 : 400).type('text/html; charset=utf-8').send(web.qg(req.ctx, s, r));
 }));
 
-app.get('/anim', h(async (req, res) => {
+// /radar : image fixe (la copie enregistree du jury ne rend que les couleurs)
+// /anim : la meme, animee, pour un vrai terminal
+app.get(['/anim', '/radar'], h(async (req, res) => {
+  if (!req.ctx.term) return res.redirect(302, '/carte');
   const s = await model.snapshot();
-  if (!req.ctx.term) return res.redirect(302, '/');
   res.status(200).type('text/plain; charset=utf-8');
   res.set('X-Accel-Buffering', 'no');
   res.flushHeaders();
-  await anim.run(res, req.ctx, s);
+  await anim.run(res, req.ctx, s, req.path === '/anim' && req.ctx.color);
 }));
 
 app.get('/sante', (req, res) => res.type('text/plain').send(`ok ${require('./store').backend()}\n`));
 
 app.use((req, res) => send(req, res, 'notFound', [req.path], 404));
 
+// adresse mal formee (400), envoi trop gros (413) : la faute du client, pas une panne
+const CLIENT_ERRORS = { 400: 'Adresse ou données mal formées.', 413: 'Données envoyées trop longues.' };
+
 app.use((err, req, res, _next) => {
-  console.error(err);
   if (res.headersSent) return res.end();
-  res.status(500).type('text/plain; charset=utf-8').send('Erreur interne. Réessayez dans un instant.\n');
+  const status = CLIENT_ERRORS[err.status] ? err.status : 500;
+  if (status === 500) console.error(err);
+  const msg = CLIENT_ERRORS[status] || 'Erreur interne. Réessayez dans un instant.';
+  res.status(status).type('text/plain; charset=utf-8').send(`${msg}\nToutes les commandes : curl -sL ${req.ctx?.base || ''}/aide\n`);
 });
 
 module.exports = app;

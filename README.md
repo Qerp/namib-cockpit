@@ -31,7 +31,8 @@ curl -sL -d cl=50 URL/eau                     ACTION : boire (25, 50, 75 ou 100 
 curl -sL URL/vigilance                        code de vigilance chronométré
 curl -sL -d code=N -d etat=ok URL/vigilance   ACTION : répondre (ok, fatigue, malaise)
 curl -sL URL/qg                               vue du QG + journal web/terminal
-curl -sL URL/anim                             radar animé (~3 s)
+curl -sL URL/radar                            radar du camp (image fixe)
+curl -sL URL/anim                             le même radar, animé (~3 s)
 curl -sL URL/aide                             aide
 ```
 `?nocolor` désactive les couleurs (sous zsh, mettre l’adresse entre guillemets à cause du `?`). Chaque action se voit aussi sur le site web, et inversement.

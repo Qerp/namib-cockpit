@@ -72,34 +72,38 @@ function legend(c, s, bl, turn) {
   for (const b of bl) L.push(c.bold[b.color](b.id) + ' ' + T.padEnd(T.trunc(b.label, 22), 22) + c.gray(` ${b.dist} m ${dirOf(b.angle)}`));
   if (!s.snake) L.push(c.gray('  aucun serpent détecté'));
   L.push('');
-  L.push(c.gray('Air ') + c.bold(`${s.sensors.air} °C`) + c.gray('  Vent ') + c.bold(`${s.sensors.wind} km/h`));
+  L.push(c.gray('Air ') + c.bold(`${T.fr(s.sensors.air)} °C`) + c.gray('  Vent ') + c.bold(`${s.sensors.wind} km/h`));
   L.push(c.gray('Heure locale ') + c.bold(s.sensors.clock));
   L.push('');
   L.push(turn == null ? c.bold.bgreen('● balayage terminé') : c.green(`○ balayage ${'█'.repeat(turn)}${'·'.repeat(Math.max(0, 6 - turn))}`));
   return L;
 }
 
-function frame(ctx, s, sweep, turn, final = false) {
+// radarOnly : la legende est deja a l'ecran, on ne redessine que le radar
+// et la ligne de progression (moitie moins d'octets par image)
+function frame(ctx, s, sweep, turn, final = false, radarOnly = false) {
   const { c } = ctx;
   const bl = blips(s);
   const rad = radar(c, sweep, bl, final);
   const leg = legend(c, s, bl, turn);
+  const turnRow = leg.length - 1 + 3;
+  if (radarOnly) return rad.map((l, i) => '  ' + l + (i === turnRow ? '   ' + leg[i - 3] + '\x1b[K' : ''));
   return rad.map((l, i) => '  ' + l + '   ' + (leg[i - 3] || ''));
 }
 
-async function run(res, ctx, s) {
+// animate = false : l'image finale seule (/radar, ?nocolor)
+async function run(res, ctx, s, animate = ctx.color) {
   const { c } = ctx;
-  const animate = ctx.color; // sans couleur : juste la derniere image
   let bytes = 0;
   const write = (x) => { bytes += Buffer.byteLength(x); res.write(x); };
-  write(S.header(ctx, 'Radar', 'animation').join('\n') + '\n');
+  write(S.header(ctx, 'Radar', animate ? 'animation' : `${s.sensors.clock} heure locale`).join('\n') + '\n');
   const H = 2 * R + 1;
   if (animate) {
     write('\x1b[?25l');
     const N = 36;
     for (let i = 0; i < N; i++) {
-      const lines = frame(ctx, s, (i / N) * TAU * 2, Math.floor((i / N) * 6) + 1);
-      write((i ? `\x1b[${H}A\r` : '') + lines.map((l) => l + '\x1b[K').join('\n') + '\n');
+      const lines = frame(ctx, s, (i / N) * TAU * 2, Math.floor((i / N) * 6) + 1, false, i > 0);
+      write((i ? `\x1b[${H}A\r` : '') + lines.map((l) => (i ? l : l + '\x1b[K')).join('\n') + '\n');
       await sleep(65);
     }
     write(`\x1b[${H}A\r`);

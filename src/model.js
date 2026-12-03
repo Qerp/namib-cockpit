@@ -7,6 +7,7 @@ const LEVEL_RANK = { ok: 0, info: 1, warn: 2, alert: 3 };
 const worst = (...lv) => lv.reduce((a, b) => (LEVEL_RANK[b] > LEVEL_RANK[a] ? b : a), 'ok');
 
 const DRINK_EFFECT_MIN = 90;
+const fr = (n) => String(n).replace('.', ',');
 const DRINK_LATE_MIN = 45;
 
 const localDay = (t) => Math.floor((t / 3600e3 + content.app.utcOffset) / 24);
@@ -36,8 +37,8 @@ function computeAlerts(s) {
   const A = [];
   const { sensors: m, forecast: f, checklist: cl, missions: mi, vigil } = s;
   if (vigil.last?.etat === 'malaise') A.push({ level: 'alert', title: 'Malaise signalé', text: 'L’explorateur a demandé de l’aide. Le QG déclenche l’assistance et QrX16 se tient prêt au retour automatique.' });
-  if (m.bodyTemp >= 37.8 || m.air >= 42) A.push({ level: 'alert', title: 'Risque de coup de chaleur', text: `Air ${m.air} °C, sol ${m.ground} °C, corps ${m.bodyTemp} °C. Rester à l’ombre et boire 50 cl toutes les 30 min.` });
-  else if (m.air >= 36) A.push({ level: 'warn', title: 'Forte chaleur', text: `Air ${m.air} °C. Éviter les sorties entre 11 h et 16 h.` });
+  if (m.bodyTemp >= 37.8 || m.air >= 42) A.push({ level: 'alert', title: 'Risque de coup de chaleur', text: `Air ${fr(m.air)} °C, sol ${fr(m.ground)} °C, corps ${fr(m.bodyTemp)} °C. Rester à l’ombre et boire 50 cl toutes les 30 min.` });
+  else if (m.air >= 36) A.push({ level: 'warn', title: 'Forte chaleur', text: `Air ${fr(m.air)} °C. Éviter les sorties entre 11 h et 16 h.` });
   const sinceDrink = s.water.last ? (s.now - s.water.last.t) / 60e3 : Infinity;
   if (s.water.hydration < 80 && sinceDrink > DRINK_LATE_MIN) A.push({ level: 'warn', title: 'Hydratation basse', text: `Hydratation ${s.water.hydration} %. Boire 50 cl maintenant (page /eau).` });
   if (s.snake) A.push({ level: 'warn', title: 'Serpent près du camp', text: 'CH2019 a détecté un serpent à 40 m au nord-est. Antivenin dans la trousse de secours.' });

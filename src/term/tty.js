@@ -84,4 +84,7 @@ function gradient(c, lines, colors = ['bgreen', 'green', 'bcyan', 'cyan', 'bblue
   return lines.map((l, i) => c[colors[i % colors.length]](l));
 }
 
-module.exports = { WIDTH, painter, strip, vlen, padEnd, padStart, center, trunc, wrap, box, bar, pct, rule, gradient };
+// virgule decimale a la francaise : 36,9 et pas 36.9
+const fr = (n) => String(n).replace('.', ',');
+
+module.exports = { WIDTH, fr, painter, strip, vlen, padEnd, padStart, center, trunc, wrap, box, bar, pct, rule, gradient };
