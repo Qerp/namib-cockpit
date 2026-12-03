@@ -1,8 +1,4 @@
-// Boite a outils texte : couleurs ANSI, mesure, retour a la ligne, cadres,
-// barres. Tout ce qui sort d'ici tient dans WIDTH colonnes visibles.
-
-// 78 et non 80 : une ligne de 80 pile provoque un retour a la ligne fantome
-// sur certains terminaux (Windows Terminal, conhost).
+// 78 et pas 80 : a 80 pile certains terminaux windows sautent une ligne
 const WIDTH = 78;
 
 const ESC = '\x1b[';
@@ -13,7 +9,6 @@ const CODES = {
   bgRed: 41, bgGreen: 42, bgYellow: 43, bgBlue: 44, bgMagenta: 45, bgCyan: 46, bgGray: 100,
 };
 
-// Fabrique un "peintre" : c.bold.green('txt'). Si color=false, renvoie le texte brut.
 function painter(color) {
   const make = (codes) =>
     new Proxy((s) => (color && codes.length ? `${ESC}${codes.join(';')}m${s}${ESC}0m` : String(s)), {
@@ -37,13 +32,11 @@ function center(s, w = WIDTH) {
   const left = Math.floor(free / 2);
   return ' '.repeat(left) + s + ' '.repeat(free - left);
 }
-// Tronque du texte SANS couleur.
 function trunc(s, w) {
   const chars = Array.from(s);
   return chars.length <= w ? s : chars.slice(0, w - 1).join('') + '…';
 }
 
-// Retour a la ligne par mots (texte sans couleur).
 function wrap(text, w) {
   const out = [];
   for (const para of String(text).split('\n')) {
@@ -59,7 +52,6 @@ function wrap(text, w) {
   return out;
 }
 
-// Cadre arrondi. `lines` peuvent contenir des couleurs ; titre optionnel.
 function box(c, lines, { title = '', w = WIDTH, color = 'cyan', pad = 1 } = {}) {
   const inner = w - 2 - pad * 2;
   const paint = c[color];
@@ -75,8 +67,7 @@ function box(c, lines, { title = '', w = WIDTH, color = 'cyan', pad = 1 } = {}) 
   return [top, ...body, paint('╰' + '─'.repeat(w - 2) + '╯')];
 }
 
-// Barre horizontale. Blocs pleins seulement : les huitiemes de bloc (▏▎▍)
-// manquent dans beaucoup de polices et decalent les cadres.
+// que des blocs pleins, les demi-blocs decalent tout avec certaines polices
 function bar(c, frac, w, color = 'green') {
   const f = Math.max(0, Math.min(1, frac || 0));
   const full = Math.round(f * w);
@@ -89,7 +80,6 @@ function rule(c, ch = '─', color = 'gray', w = WIDTH) {
   return c[color](ch.repeat(w));
 }
 
-// Degrade de couleurs ligne par ligne (pour la banniere).
 function gradient(c, lines, colors = ['bgreen', 'green', 'bcyan', 'cyan', 'bblue', 'blue']) {
   return lines.map((l, i) => c[colors[i % colors.length]](l));
 }

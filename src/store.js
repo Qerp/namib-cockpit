@@ -1,6 +1,4 @@
-// Etat partage entre le web et le terminal.
-// En ligne : Upstash Redis (variables d'env injectees par Vercel / Upstash).
-// En local sans variables : memoire du processus (perdue au redemarrage).
+// redis si les variables sont la (vercel), sinon en memoire
 
 const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
@@ -16,7 +14,6 @@ const LOG_MAX = 30;
 const mem = { sets: {}, lists: {}, kv: {} };
 const parse = (x) => (typeof x === 'string' ? JSON.parse(x) : x);
 
-// --- ensembles (elements coches, missions faites) ---------------------------
 async function members(name) {
   if (redis) return (await redis.smembers(P + 'set:' + name)) || [];
   return [...(mem.sets[name] || [])];
@@ -34,7 +31,6 @@ async function clear(name) {
   delete mem.sets[name];
 }
 
-// --- listes bornees (journal, controles de vigilance) -----------------------
 async function push(name, entry, max = LOG_MAX) {
   if (redis) {
     await redis.lpush(P + 'list:' + name, JSON.stringify(entry));
@@ -50,7 +46,6 @@ async function list(name, n = LOG_MAX) {
   return (mem.lists[name] || []).slice(0, n);
 }
 
-// --- valeurs simples (defi de vigilance en cours) ---------------------------
 async function get(key) {
   if (redis) return parse(await redis.get(P + key));
   return mem.kv[key] ?? null;

@@ -1,6 +1,4 @@
-// Capteurs simules : meteo, constantes, position. Les valeurs sont calculees
-// a partir de l'heure (deterministes) : le web et le terminal affichent donc
-// exactement les memes chiffres au meme instant.
+// faux capteurs calcules a partir de l'heure -> memes valeurs web et terminal
 
 const { app } = require('./content');
 
@@ -13,7 +11,7 @@ const round1 = (v) => Math.round(v * 10) / 10;
 function localHour(now) {
   return (((now / HOUR + app.utcOffset) % 24) + 24) % 24;
 }
-// 0 la nuit, 1 au zenith (soleil de 6 h a 20 h, ete austral).
+// 0 la nuit, 1 a midi
 function dayFactor(h) {
   return h >= 6 && h <= 20 ? Math.sin((Math.PI * (h - 6)) / 14) : 0;
 }
@@ -48,7 +46,6 @@ function sensors(now = Date.now()) {
   };
 }
 
-// Temperature de l'air heure par heure pour la journee locale en cours.
 function hourly(now = Date.now()) {
   const d = localDay(now);
   return Array.from({ length: 24 }, (_, hh) => round1(airAt(hh, d * 24 + hh)));
@@ -60,7 +57,7 @@ function forecast(now = Date.now()) {
   return Array.from({ length: 4 }, (_, i) => {
     const d = d0 + i;
     const wind = Math.round(10 + noise(d * 7 + 1) * 34);
-    // Aujourd'hui : coherent avec la courbe horaire ; ensuite : prevision.
+    // aujourd'hui = la courbe horaire
     const today = i === 0 ? hourly(now) : null;
     const max = today ? Math.round(Math.max(...today)) : Math.round(41 + noise(d * 7 + 2) * 7);
     const min = today ? Math.round(Math.min(...today)) : Math.round(13 + noise(d * 7 + 3) * 6);
@@ -75,7 +72,6 @@ function forecast(now = Date.now()) {
   });
 }
 
-// Position de l'explorateur : petite boucle autour du camp en journee.
 function position(now = Date.now()) {
   const h = localHour(now);
   const df = dayFactor(h);
@@ -87,7 +83,6 @@ function position(now = Date.now()) {
   return { lat: lat.toFixed(4), lon: lon.toFixed(4), km: round1(km) };
 }
 
-// Serpent visible par CH2019 pendant 5 minutes sur 12.
 function snakeNow(now = Date.now()) {
   return Math.floor(now / 60e3) % 12 < 5;
 }

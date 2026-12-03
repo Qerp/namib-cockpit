@@ -1,13 +1,5 @@
-// ============================================================================
-//  CONTENU DE L'APPLICATION : le seul fichier de textes et de listes.
-// ============================================================================
-//  Sujet national 2026 (reprise 2018) : « L'assistance numérique d'un
-//  explorateur en conditions extrêmes » (mission Seul dans le Namib).
-//  Le web ET le terminal lisent ce fichier ; rien n'est duplique ailleurs.
-//
-//  Pour rester lisible a 80 colonnes : pas d'emoji ; accents OK ; les textes
-//  longs sont coupes automatiquement.
-// ============================================================================
+// tous les textes de l'appli (sujet explorateur)
+// pas d'emoji, ca casse l'alignement dans le terminal
 
 module.exports = {
   app: {
@@ -20,7 +12,6 @@ module.exports = {
       '██║ ╚████║██║  ██║██║ ╚═╝ ██║██║██████╔╝',
       '╚═╝  ╚═══╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═════╝',
     ],
-    // A droite de la banniere (6 lignes max, 32 colonnes max).
     bannerSide: [
       '',
       'COCKPIT DE L’EXPLORATEUR',
@@ -29,7 +20,7 @@ module.exports = {
       '',
       '',
     ],
-    // Le propos en EXACTEMENT trois lignes (exige par le defi).
+    // 3 lignes (regle du defi)
     pitch: [
       'Le cockpit numérique de l’explorateur : météo, constantes, alertes,',
       'sac de sortie, missions et contrôle de vigilance relayé au QG.',
@@ -37,12 +28,11 @@ module.exports = {
     ],
     team: 'Équipe NDI 2026',
     explorer: 'Stéphane',
-    // Camp de base (desert du Namib) et fuseau horaire (UTC+2).
     camp: { lat: -24.7275, lon: 15.3428, name: 'Camp de base, Sossusvlei' },
     utcOffset: 2,
   },
 
-  // Sac de sortie : `critical` = obligatoire pour autoriser le depart.
+  // critical = obligatoire pour partir
   checklist: [
     { id: 'eau', cat: 'Eau et vivres', label: 'Eau : 20 L (5 L par jour)', detail: 'bidons pleins, pastilles', critical: true },
     { id: 'vivres', cat: 'Eau et vivres', label: 'Rations lyophilisées x 12', detail: '4 jours + 1 de réserve', critical: false },
@@ -58,7 +48,6 @@ module.exports = {
     { id: 'qrx16', cat: 'Robots', label: 'Robot mule QrX16', detail: 'batterie, chenilles, retour auto', critical: true },
   ],
 
-  // Missions et protocoles du jour (heure locale).
   missions: [
     { id: 'bilan', at: '06:30', cat: 'Santé', label: 'Bilan de santé : pouls, tension, poids' },
     { id: 'urine', at: '07:00', cat: 'Santé', label: 'Mesure de la densité urinaire (hydratation)' },
@@ -70,14 +59,13 @@ module.exports = {
     { id: 'journal', at: '20:00', cat: 'Camp', label: 'Journal de bord et envoi au QG' },
   ],
 
-  // Etats que l'explorateur peut declarer au controle de vigilance.
   etats: {
     ok: { label: 'En forme', level: 'ok' },
     fatigue: { label: 'Fatigué', level: 'warn' },
     malaise: { label: 'Malaise, besoin d’aide', level: 'alert' },
   },
 
-  // Robots et objets suivis par le radar (distance en m, angle en degres, 0 = nord).
+  // dist en m, angle en degres (0 = nord)
   radar: [
     { id: 'Q', label: 'QrX16, robot mule', dist: 35, angle: 120, color: 'bcyan' },
     { id: 'C', label: 'CH2019, sentinelle', dist: 60, angle: 250, color: 'bblue' },

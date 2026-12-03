@@ -1,11 +1,8 @@
-// Couche "donnees -> vues" : tout ce que le web et le terminal affichent
-// passe par ici. Les deux rendus appellent snapshot() et les actions.
-
 const content = require('./content');
 const store = require('./store');
 const sim = require('./sim');
 
-const VIG_LATE_MIN = 45; // un controle de vigilance toutes les 45 min
+const VIG_LATE_MIN = 45; // minutes
 const LEVEL_RANK = { ok: 0, info: 1, warn: 2, alert: 3 };
 const worst = (...lv) => lv.reduce((a, b) => (LEVEL_RANK[b] > LEVEL_RANK[a] ? b : a), 'ok');
 
@@ -31,7 +28,7 @@ function computeAlerts(s) {
   return A.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]);
 }
 
-// Aide a la decision : l'explorateur peut-il partir ?
+// est-ce qu'il peut partir ?
 function decide(s) {
   const reasons = [];
   if (s.forecast[0].sand) reasons.push('tempête de sable');
@@ -85,9 +82,6 @@ async function snapshot(now = Date.now()) {
 
 const logAction = (source, level, text) => store.push('log', { t: Date.now(), s: source, level, text });
 
-// ---------------------------------------------------------------- actions --
-// Chaque action renvoie { ok, msg, level } pour l'afficher en tete d'ecran.
-
 async function checklistAction(body, source) {
   const id = String(body.item ?? body.coche ?? '').trim().toLowerCase();
   const off = String(body.retirer ?? body.decoche ?? '').trim().toLowerCase();
@@ -124,8 +118,7 @@ async function missionAction(body, source) {
   return { ok: true, level: 'ok', msg: `${m.label} : faite.` };
 }
 
-// Controle de vigilance : un code est emis a l'affichage, le delai de
-// reponse mesure le temps de reaction de l'explorateur.
+// on chronometre le temps entre l'affichage du code et la reponse
 async function vigilanceChallenge() {
   const code = String(1000 + Math.floor(Math.random() * 9000));
   await store.set(`vig:${code}`, { t: Date.now() }, 600);

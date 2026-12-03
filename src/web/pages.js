@@ -1,5 +1,3 @@
-// Version navigateur : memes donnees (model.snapshot), rendu HTML serveur.
-
 const { content } = require('../model');
 const APP = content.app;
 

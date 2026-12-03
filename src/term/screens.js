@@ -1,18 +1,12 @@
-// Ecrans de la version terminal. Chaque fonction recoit (ctx, data) et
-// renvoie une chaine prete a envoyer (text/plain, UTF-8, <= 78 colonnes).
-//   ctx = { c: peintre ANSI, base: 'https://hote' }
-
 const T = require('./tty');
 const { content } = require('../model');
 
 const W = T.WIDTH;
-const IN = W - 4; // largeur interieure d'un cadre
+const IN = W - 4;
 const APP = content.app;
 
-// Marqueur remplace par le poids reel de la reponse (voir app.js).
+// remplace par le poids de la reponse dans app.js
 const WEIGHT = '§POIDS§';
-
-// ---------------------------------------------------------------- briques --
 
 const LV = {
   ok: { color: 'green', bg: 'bgGreen', label: 'OK', icon: '●' },
@@ -64,7 +58,6 @@ function ago(now, t) {
 const src = (c, s) => (s === 'terminal' ? c.bmagenta(T.padEnd('▌terminal', 9)) : c.bblue(T.padEnd('▌web', 9)));
 const out = (lines) => lines.join('\n') + '\n';
 
-// Couleur d'une mesure selon des seuils [attention, alerte].
 function gauge(c, v, [warn, alert], color = 'green') {
   return v >= alert ? 'red' : v >= warn ? 'yellow' : color;
 }
@@ -79,8 +72,6 @@ function decisionLine(ctx, d) {
     ? c.bold.bgGreen.black(' SORTIE AUTORISÉE ') + ' ' + c.green('conditions réunies, sac complet')
     : c.bold.bgRed.bwhite(' SORTIE DÉCONSEILLÉE ') + ' ' + c.red(T.trunc(d.reasons.join(', '), IN - 22));
 }
-
-// ----------------------------------------------------------------- accueil --
 
 function home(ctx, s) {
   const { c } = ctx;
@@ -142,8 +133,6 @@ function home(ctx, s) {
   return out(L);
 }
 
-// ------------------------------------------------------------------- meteo --
-
 const SPARK = '▁▂▃▄▅▆▇█';
 function meteo(ctx, s) {
   const { c } = ctx;
@@ -154,7 +143,7 @@ function meteo(ctx, s) {
   ], { title: 'Maintenant au camp', color: 'yellow' }));
   L.push('');
 
-  // Courbe des 24 heures (3 caracteres par heure).
+  // 3 caracteres par heure
   const H = s.hourly;
   const lo = Math.min(...H), hi = Math.max(...H);
   const now = Math.floor(m.hour);
@@ -177,14 +166,13 @@ function meteo(ctx, s) {
   L.push('   ' + c.bwhite('███') + c.gray(' = heure actuelle   ') + c.cyan('███') + c.gray(' < 36 °C   ') + c.yellow('███') + c.gray(' 36-42 °C   ') + c.red('███') + c.gray(' > 42 °C'));
   L.push('');
 
-  // Previsions
   L.push(' ' + c.bold('Prévisions'));
   L.push(c.gray(' ' + T.padEnd('Jour', 13) + T.padEnd('Ciel', 18) + T.padEnd('Min', 6) + T.padEnd('Max', 6) + T.padEnd('Amplitude', 14) + T.padEnd('Vent', 9) + 'Risque'));
   L.push(' ' + T.rule(c, '─', 'gray', W - 2));
   for (const f of s.forecast) {
     const riskC = f.risk === 'élevé' ? 'red' : f.risk === 'modéré' ? 'yellow' : 'green';
     const skyC = f.sand ? 'bred' : f.max >= 46 ? 'byellow' : 'yellow';
-    // barre d'amplitude sur une echelle de 10 a 50 °C
+    // echelle 10 a 50 °C
     const scale = (v) => Math.round(((v - 10) / 40) * 12);
     const a = scale(f.min), b = scale(f.max);
     const amp = c.gray('·'.repeat(a)) + c.cyan('▐') + c.yellow('█'.repeat(Math.max(0, b - a - 1))) + c.gray('·'.repeat(Math.max(0, 12 - b)));
@@ -196,8 +184,6 @@ function meteo(ctx, s) {
   L.push(...nav(ctx));
   return out(L);
 }
-
-// --------------------------------------------------------------- checklist --
 
 function checklist(ctx, s, res) {
   const { c } = ctx;
@@ -230,8 +216,6 @@ function checklist(ctx, s, res) {
   return out(L);
 }
 
-// ---------------------------------------------------------------- missions --
-
 function missions(ctx, s, res) {
   const { c } = ctx;
   const mi = s.missions;
@@ -260,8 +244,6 @@ function missions(ctx, s, res) {
   L.push(...nav(ctx));
   return out(L);
 }
-
-// --------------------------------------------------------------- vigilance --
 
 const DIGITS = {
   0: ['█▀█', '█ █', '█▄█'], 1: ['▄█ ', ' █ ', '▄█▄'], 2: ['▀▀█', '█▀▀', '█▄▄'], 3: ['▀▀█', ' ▀█', '▄▄█'], 4: ['█ █', '▀▀█', '  █'],
@@ -324,8 +306,6 @@ function vigilanceResult(ctx, s, res) {
   return out(L);
 }
 
-// ---------------------------------------------------------------------- QG --
-
 function qg(ctx, s) {
   const { c } = ctx;
   const L = header(ctx, 'QG Star Command', 'suivi à distance');
@@ -356,8 +336,6 @@ function qg(ctx, s) {
   L.push(...nav(ctx));
   return out(L);
 }
-
-// -------------------------------------------------------------------- aide --
 
 function help(ctx) {
   const { c } = ctx;

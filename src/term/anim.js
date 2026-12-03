@@ -1,14 +1,12 @@
-// /anim : radar du camp. Le faisceau balaie, les robots et le serpent
-// detecte par CH2019 apparaissent a son passage. ~2,5 s en streaming :
-// chaque image est redessinee en remontant le curseur (ESC[nA).
+// radar anime, envoye en stream (on remonte le curseur entre chaque image)
 
 const T = require('./tty');
 const S = require('./screens');
 const { content } = require('../model');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const R = 9; // rayon en lignes ; en colonnes x2 (les cellules sont hautes)
-const MAX_DIST = 100; // metres au bord du radar
+const R = 9; // x2 en largeur
+const MAX_DIST = 100; // metres
 const TAU = Math.PI * 2;
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 const dirOf = (deg) => DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -23,7 +21,6 @@ function blips(s) {
     });
 }
 
-// Construit une image du radar : tableau de lignes colorees (37 colonnes).
 function radar(c, sweep, bl, final) {
   const rows = [];
   for (let y = -R; y <= R; y++) {
@@ -34,7 +31,7 @@ function radar(c, sweep, bl, final) {
       let ch = ' ', col = null;
       if (r <= R + 0.45) {
         const th = (Math.atan2(dx, -dy) + TAU) % TAU;
-        const d = (((sweep - th) % TAU) + TAU) % TAU; // retard derriere le faisceau
+        const d = (((sweep - th) % TAU) + TAU) % TAU;
         if (Math.abs(r - R) < 0.45) { ch = '·'; col = 'green'; }
         else if (Math.abs(r - R / 2) < 0.3) { ch = '·'; col = 'gray'; }
         else if (x === 0 || y === 0) { ch = x === 0 && y === 0 ? ' ' : '·'; col = 'gray'; }
@@ -54,7 +51,7 @@ function radar(c, sweep, bl, final) {
     const d = (((sweep - b.a) % TAU) + TAU) % TAU;
     if (final || d < Math.PI * 1.2) put(b.x, b.y, b.id, d < 0.6 && !final ? 'bwhite' : b.color);
   }
-  // fusionne les cellules de meme couleur pour alleger le flux
+  // regroupe les cases de meme couleur
   return rows.map((cells) => {
     let line = '', run = '', cur;
     for (const [ch, col] of cells) {
@@ -92,7 +89,7 @@ function frame(ctx, s, sweep, turn, final = false) {
 
 async function run(res, ctx, s) {
   const { c } = ctx;
-  const animate = ctx.color; // ?nocolor : image finale seule
+  const animate = ctx.color; // sans couleur : juste la derniere image
   let bytes = 0;
   const write = (x) => { bytes += Buffer.byteLength(x); res.write(x); };
   write(S.header(ctx, 'Radar', 'animation').join('\n') + '\n');
