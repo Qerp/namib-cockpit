@@ -1,6 +1,6 @@
 // le site web : les memes donnees que le terminal, en HTML
 // theme « carnet de terrain » : papier clair, encre, orange des dunes
-// lisible en plein soleil, police Montserrat (Google Fonts, repli Arial si elle ne charge pas)
+// lisible en plein soleil, police Montserrat hebergee dans public/fonts (licence OFL)
 
 const { content } = require('../model');
 const sim = require('../sim');
@@ -45,6 +45,7 @@ const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" heigh
 const FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23c2532a'/%3E%3Cpath d='M2 25l11-13 6 6 3-3 8 10z' fill='%231d1b17'/%3E%3Ccircle cx='23' cy='9' r='3' fill='%23f2ede3'/%3E%3C/svg%3E";
 
 const CSS = `
+@font-face{font-family:Montserrat;font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/montserrat-latin.woff2) format("woff2")}
 :root{--paper:#f2ede3;--surface:#fffcf6;--ink:#1d1b17;--ink2:#5c5549;--ink3:#857c6f;--rule:#e2d9ca;--rule2:#cbbfab;
 --dune:#c2532a;--dune2:#9a3d1a;--dune-bg:#f5e1d5;
 --ok:#2d7549;--ok-bg:#e1eee3;--warn:#9c620c;--warn-bg:#f5e8cc;--alert:#b83124;--alert-bg:#f6dfda;--info:#2a5f80;--info-bg:#dfe9ef;
@@ -98,7 +99,7 @@ h1 small{color:var(--ink3);font-weight:400}
 .decision.go{background:var(--ok-bg);border-color:#bcd7c2;color:var(--ok)}
 .decision.stop{background:var(--alert-bg);border-color:#ebc0b8;color:var(--alert)}
 .tiles{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
-@media (max-width:720px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles>.tile:last-child:nth-child(odd){grid-column:1/-1}}
 .tile{background:var(--surface);padding:13px 14px 14px;display:flex;flex-direction:column;gap:7px}
 .tile .lbl{font:600 12px/1 var(--head);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3)}
 .tile .val{font:700 27px/1 var(--head);letter-spacing:-.02em}
@@ -248,7 +249,7 @@ function layout(ctx, title, path, body, { refresh = false, s = null, posted = fa
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${refresh ? `<noscript><meta http-equiv="refresh" content="${REFRESH_S};url=${path}"></noscript>` : ''}<meta name="theme-color" content="#1d1b17">
-<title>${esc(title)} · ${esc(APP.name)}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;display=swap"><link rel="icon" href="${FAVICON}"><style>${CSS}</style></head>
+<title>${esc(title)} · ${esc(APP.name)}</title><link rel="preload" href="/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="${FAVICON}"><style>${CSS}</style></head>
 <body><a class="skip" href="#main">Aller au contenu</a>
 <header class="bar"><div class="wrap bar-in"><a class="brand" href="/">${LOGO}<span>Namib <b>Cockpit</b></span></a><div id="status">${s ? statusChip(s) : ''}</div></div></header>
 <nav class="tabs" aria-label="Navigation principale"><div class="wrap tabs-in">${NAV.map(([h, l, i]) => `<a href="${h}"${h === path ? ' aria-current="page"' : ''}>${icon(i)}<span>${l}</span></a>`).join('')}</div></nav>
@@ -328,7 +329,7 @@ function tempChart(H, nowH) {
   parts.push(`<path class="area" d="M${x(0)},${y(lo)} L${pts.join(' L')} L${x(23)},${y(lo)} Z"/><polyline class="line" points="${pts.join(' ')}"/>`);
   const nh = Math.floor(nowH);
   const nx = x(nh), ny = y(H[nh]);
-  parts.push(`<line class="now" x1="${nx}" x2="${nx}" y1="${T}" y2="${HT - B}"/><circle class="dot" cx="${nx}" cy="${ny}" r="5"><title>Maintenant : ${fr(H[nh])} °C</title></circle>`);
+  parts.push(`<line class="now" x1="${nx}" x2="${nx}" y1="${T}" y2="${HT - B}"/><circle class="dot" cx="${nx}" cy="${ny}" r="5"><title>Relevé de ${nh} h : ${fr(H[nh])} °C</title></circle>`);
   H.forEach((v, h) => parts.push(`<rect class="hit" x="${(x(h) - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${HT - T - B}"><title>${h} h : ${fr(v)} °C</title></rect>`));
   return `<svg class="chart" viewBox="0 0 ${W} ${HT}" role="img" aria-label="Température de l’air heure par heure, de ${fr(Math.min(...H))} à ${fr(Math.max(...H))} °C">${parts.join('')}</svg>`;
 }
@@ -349,7 +350,7 @@ ${storm ? `<div class="note-box"><b>Tempête de sable prévue ${esc(storm.label.
 <section class="panel"><h2 class="ph2">Maintenant</h2><div class="tiles" style="--n:5">
 ${tile('Air', m.air, '°C', m.air / 50, lv(m.air, 36, 42))}${tile('Sol', m.ground, '°C', m.ground / 75, lv(m.ground, 50, 62))}${tile('Humidité', m.humidity, '%', m.humidity / 100)}${tile('Vent', m.wind, 'km/h', m.wind / 60, lv(m.wind, 25, 34))}${tile('Indice UV', m.uv, '', m.uv / 11, lv(m.uv, 8, 11))}
 </div></section>
-<section class="panel"><h2 class="ph2">Température de l’air aujourd’hui <span><b style="color:var(--ink)">● maintenant ${fr(H[Math.floor(m.hour)])} °C</b> · min ${fr(Math.min(...H))} °C · max ${fr(Math.max(...H))} °C</span></h2>
+<section class="panel"><h2 class="ph2">Température de l’air aujourd’hui <span><b style="color:var(--ink)">● relevé de ${Math.floor(m.hour)} h : ${fr(H[Math.floor(m.hour)])} °C</b> · min ${fr(Math.min(...H))} °C · max ${fr(Math.max(...H))} °C</span></h2>
 ${tempChart(H, m.hour)}
 <details><summary>Voir les valeurs heure par heure</summary><ol class="hours">${H.map((v, h) => `<li><b>${h} h</b>${fr(v)}°</li>`).join('')}</ol></details></section>
 <section class="panel"><h2 class="ph2">Prévisions</h2><div class="tw"><table><thead><tr><th>Jour</th><th>Ciel</th><th>Min</th><th>Max</th><th>Amplitude</th><th>Vent</th><th>Risque</th></tr></thead><tbody>${rows}</tbody></table></div></section>
@@ -441,7 +442,7 @@ function eau(ctx, s, res) {
   const sizes = content.eau.sizes.map((cl) => `<form method="post" action="/eau"><input type="hidden" name="cl" value="${cl}"><button class="btn${cl === 50 ? ' accent' : ' ghost'}" type="submit">${icon('eau')}+ ${cl} cl</button></form>`).join('');
   const rows = w.today.map((d) => `<tr><td>${hhmm(d.t)}</td><td><span class="tag ${d.s}">${d.s}</span></td><td><b>${d.cl} cl</b></td></tr>`).join('');
   return layout(ctx, 'Eau', '/eau', `
-${pageHead('Hydratation', 'Eau', `Dans le désert, il faut ${w.goalL} L par jour. Chaque verre remonte l’hydratation pendant 1 h 30.`)}
+${pageHead('Hydratation', 'Eau', `Dans le désert, il faut ${w.goalL}&nbsp;L par jour. Chaque verre remonte l’hydratation pendant 1&nbsp;h&nbsp;30.`)}
 ${flash(res)}
 <section class="panel water"><div class="ring" style="background:conic-gradient(${color} ${w.hydration}%,var(--rule) 0)" role="img" aria-label="Hydratation ${w.hydration} %"><div><b>${w.hydration}<small style="display:inline;font-size:18px;margin:0"> %</small></b><small>hydratation</small></div></div>
 <div class="tiles" style="--n:3"><div class="tile"><span class="lbl">Bu aujourd’hui</span><b class="val" data-bu="${w.litres}">${w.litres}<small>L</small></b><span class="gauge"><i style="width:${Math.round(frac(w.totalL / w.goalL) * 100)}%;background:var(--info)"></i></span><span class="note">objectif ${w.goalL} L</span></div>

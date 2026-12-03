@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const model = require('./model');
 const sim = require('./sim');
@@ -9,6 +10,8 @@ const { painter } = require('./term/tty');
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', true);
+// la police du site (sur vercel, public/ est servi directement par le CDN)
+app.use('/fonts', express.static(path.join(__dirname, '..', 'public', 'fonts'), { maxAge: '365d', immutable: true }));
 app.use(express.urlencoded({ extended: false, limit: '2kb' }));
 
 const CLI_UA = /^(curl|wget|httpie|xh|libcurl|powershell|lynx|w3m|fetch)/i;

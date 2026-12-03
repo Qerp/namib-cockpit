@@ -3,6 +3,9 @@
   "framework": null,
   "outputDirectory": "public",
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "headers": [
+    { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ],
   "functions": {
     "api/index.js": { "maxDuration": 10 }
   }
