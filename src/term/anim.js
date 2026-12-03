@@ -46,10 +46,10 @@ function radar(c, sweep, bl, final) {
     rows.push(cells);
   }
   const put = (x, y, ch, col) => { rows[y + R][x + 2 * R] = [ch, col]; };
-  put(0, 0, '▲', 'byellow'); // le camp
+  put(0, 0, '▲', 'yellow'); // le camp
   for (const b of bl) {
     const d = (((sweep - b.a) % TAU) + TAU) % TAU;
-    if (final || d < Math.PI * 1.2) put(b.x, b.y, b.id, d < 0.6 && !final ? 'bwhite' : b.color);
+    if (final || d < Math.PI * 1.2) put(b.x, b.y, b.id, d < 0.6 && !final ? 'bold' : b.color);
   }
   // regroupe les cases de meme couleur
   return rows.map((cells) => {
@@ -64,18 +64,18 @@ function radar(c, sweep, bl, final) {
 
 function legend(c, s, bl, turn) {
   const L = [
-    c.bold.bwhite('RADAR DU CAMP'),
+    c.bold('RADAR DU CAMP'),
     c.gray(`rayon ${MAX_DIST} m · capteurs CH2019`),
     '',
-    c.byellow('▲') + ' ' + 'Camp de base',
+    c.yellow('▲') + ' ' + 'Camp de base',
   ];
   for (const b of bl) L.push(c.bold[b.color](b.id) + ' ' + T.padEnd(T.trunc(b.label, 22), 22) + c.gray(` ${b.dist} m ${dirOf(b.angle)}`));
   if (!s.snake) L.push(c.gray('  aucun serpent détecté'));
   L.push('');
   L.push(c.gray('Air ') + c.bold(`${T.fr(s.sensors.air)} °C`) + c.gray('  Vent ') + c.bold(`${s.sensors.wind} km/h`));
-  L.push(c.gray('Heure locale ') + c.bold(s.sensors.clock));
+  L.push(c.gray('Heure du Namib ') + c.bold(s.sensors.clock));
   L.push('');
-  L.push(turn == null ? c.bold.bgreen('● balayage terminé') : c.green(`○ balayage ${'█'.repeat(turn)}${'·'.repeat(Math.max(0, 6 - turn))}`));
+  L.push(turn == null ? c.green('● balayage terminé') : c.green(`○ balayage ${'█'.repeat(turn)}${'·'.repeat(Math.max(0, 6 - turn))}`));
   return L;
 }
 
@@ -96,7 +96,7 @@ async function run(res, ctx, s, animate = ctx.color) {
   const { c } = ctx;
   let bytes = 0;
   const write = (x) => { bytes += Buffer.byteLength(x); res.write(x); };
-  write(S.header(ctx, 'Radar', animate ? 'animation' : `${s.sensors.clock} heure locale`).join('\n') + '\n');
+  write(S.header(ctx, 'Radar', animate ? 'animation' : `${s.sensors.clock} heure du Namib`).join('\n') + '\n');
   const H = 2 * R + 1;
   if (animate) {
     write('\x1b[?25l');
@@ -113,7 +113,7 @@ async function run(res, ctx, s, animate = ctx.color) {
     ? 'CH2019 signale un serpent à 40 m au nord-est : contourner par l’ouest.'
     : 'Périmètre dégagé : aucun danger détecté autour du camp.';
   write(T.box(c, [c.bold(msg)], { color: s.snake ? 'red' : 'green', title: 'Rapport du radar' }).join('\n') + '\n');
-  write(S.nav(ctx).join('\n').replace(S.WEIGHT, S.weight(bytes)) + '\n');
+  write(S.nav(ctx, '/radar').join('\n').replace(S.WEIGHT, S.weight(bytes)) + '\n');
   if (animate) write('\x1b[?25h');
   res.end();
 }

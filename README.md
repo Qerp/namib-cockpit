@@ -36,6 +36,7 @@ curl -sL URL/radar                            radar du camp (image fixe)
 curl -sL URL/anim                             le même radar, animé (~3 s)
 curl -sL URL/aide                             aide
 ```
+Chaque écran se termine par une ligne « Suite » qui donne la commande suivante (météo → carte → sac → missions → eau → vigilance → QG → radar), et chaque action rappelle où la voir dans le navigateur.
 `?nocolor` désactive les couleurs (sous zsh, mettre l’adresse entre guillemets à cause du `?`). Chaque action se voit aussi sur le site web, et inversement.
 
 La sortie du soir (16:35 → 19:50, après la grosse chaleur) suit l’itinéraire de `route` dans [`src/content.js`](src/content.js). La grille de la carte est construite une seule fois ([`src/map.js`](src/map.js)), puis dessinée en texte pour curl et en HTML pour le navigateur.

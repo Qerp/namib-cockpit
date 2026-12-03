@@ -41,7 +41,7 @@ function sensors(now = Date.now()) {
     uv: Math.round(11 * df),
     pulse: Math.round(64 + 30 * df + noise(mi + 4) * 6),
     bodyTemp: round1(body),
-    hydration: Math.round(96 - 22 * df - noise(mi + 5) * 3),
+    hydration: 97 - 4 * df - noise(mi + 5) * 2,
     battery: Math.round(clamp(55 + 40 * df + noise(mi + 6) * 5, 0, 100)),
   };
 }

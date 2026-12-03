@@ -26,6 +26,7 @@ const hhmm = (t) => {
 };
 function ago(now, t) {
   const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 10) return 'à l’instant';
   if (s < 60) return `il y a ${s} s`;
   if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
   if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
@@ -453,7 +454,7 @@ const stampDecision = (d) => (d.go ? '<span class="stamp ok">Sortie autorisée</
 
 function verdict(d) {
   if (d.go) return '<p class="verdict"><span class="circled go">Sortie autorisée</span>Conditions réunies et sac complet.</p>';
-  const sac = d.reasons.some((r) => r.includes('critique')) ? ' <a href="/checklist">Compléter le sac</a>' : '';
+  const sac = d.reasons.some((r) => r.includes('vita')) ? ' <a href="/checklist">Compléter le sac</a>' : '';
   return `<p class="verdict"><span class="circled">Sortie déconseillée</span>${esc(cap(d.reasons.join(', ')))}.${sac}</p>`;
 }
 
@@ -642,14 +643,14 @@ function checklist(ctx, s, res) {
   const cats = [...new Set(cl.items.map((it) => it.cat))];
   const groups = cats.map((cat) => {
     const items = cl.items.filter((it) => it.cat === cat);
-    return `<section class="cahier"><h2>${esc(cat)} <small>${items.filter((it) => it.checked).length}/${items.length}</small></h2><ul>${items.map((it) => `<li class="${it.checked ? 'done' : ''}"><form method="post" action="/checklist"><input type="hidden" name="${it.checked ? 'retirer' : 'item'}" value="${it.id}"><button class="row" type="submit" aria-pressed="${it.checked}">${BOX}<span class="txt"><b>${esc(it.label)}</b><small>${esc(it.detail)}${it.critical ? ' · <em>indispensable</em>' : ''}</small></span><span class="act">${it.checked ? 'retirer' : 'cocher'}</span></button></form></li>`).join('')}</ul></section>`;
+    return `<section class="cahier"><h2>${esc(cat)} <small>${items.filter((it) => it.checked).length}/${items.length}</small></h2><ul>${items.map((it) => `<li class="${it.checked ? 'done' : ''}"><form method="post" action="/checklist"><input type="hidden" name="${it.checked ? 'retirer' : 'item'}" value="${it.id}"><button class="row" type="submit" aria-pressed="${it.checked}">${BOX}<span class="txt"><b>${esc(it.label)}</b><small>${esc(it.detail)}${it.critical ? ' · <em>vital</em>' : ''}</small></span><span class="act">${it.checked ? 'retirer' : 'cocher'}</span></button></form></li>`).join('')}</ul></section>`;
   }).join('');
   const ready = cl.criticalMissing.length === 0;
   const st = cl.count === cl.total ? '<span class="stamp ok">Sac complet</span>' : ready ? '<span class="stamp ok">Prêt à partir</span>' : '<span class="stamp alert">Incomplet</span>';
   const body = `
 ${flash(res)}
 <section class="sac-top rv"><div><p class="count"><b>${cl.count}</b>sur ${cl.total} vérifiés</p><span class="bar big"><i style="width:${Math.round((cl.count / cl.total) * 100)}%"></i></span>
-<p class="intro">Touchez une ligne pour la cocher. Sans les lignes « indispensable », pas de sortie.</p></div>${st}</section>
+<p class="intro">Touchez une ligne pour la cocher. Sans les éléments marqués « vital », pas de sortie.</p></div>${st}</section>
 <div class="cahiers rv">${groups}</div>
 <form method="post" action="/checklist" class="sec"><input type="hidden" name="reset" value="1"><button class="btn line" type="submit">Tout revérifier</button></form>
 ${term(ctx, [['/checklist', '-d item=radio'], ['/checklist', '-d retirer=radio']])}`;
@@ -746,7 +747,7 @@ ${flash(res)}
 <div><span>Position</span><b>${s.pos.lat}, ${s.pos.lon}</b><small><a href="/carte">${esc(s.pos.text)}</a></small></div>
 <div><span>Vigilance</span><b>${v ? esc(content.etats[v.etat].label) : 'Aucun contrôle'}</b><small>${v ? `${esc(v.reaction)}, ${ago(s.now, v.t)}` : 'en attente du premier contrôle'}</small></div>
 <div><span>Constantes</span><b>${s.sensors.pulse} bpm · ${fr(s.sensors.bodyTemp)} °C</b><small>hydratation ${s.sensors.hydration} %</small></div>
-<div><span>Sac de sortie</span><b>${s.checklist.count}/${s.checklist.total}</b><small>${s.checklist.criticalMissing.length ? `${s.checklist.criticalMissing.length} indispensable(s) manquant(s)` : 'complet'}</small></div>
+<div><span>Sac de sortie</span><b>${s.checklist.count}/${s.checklist.total}</b><small>${s.checklist.criticalMissing.length ? `${s.checklist.criticalMissing.length} ${s.checklist.criticalMissing.length > 1 ? 'éléments vitaux manquants' : 'élément vital manquant'}` : 'complet'}</small></div>
 <div><span>Missions</span><b>${s.missions.count}/${s.missions.total}</b><small>faites aujourd’hui</small></div></div></section>
 <div class="duo"><section class="rv">${sh('Alertes actives', s.alerts.length ? String(s.alerts.length) : '')}${postits(s.alerts)}</section>
 <section class="rv">${sh('Journal', 'web et terminal')}${s.log.length ? `<ul class="telex">${s.log.map((e) => `<li><time>${hhmm(e.t)}</time><span><span class="tag ${e.s}">${e.s}</span></span><span>${esc(e.text)}</span></li>`).join('')}</ul>` : '<p class="calm">Rien pour l’instant.</p>'}</section></div>

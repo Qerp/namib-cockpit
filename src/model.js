@@ -9,24 +9,31 @@ const worst = (...lv) => lv.reduce((a, b) => (LEVEL_RANK[b] > LEVEL_RANK[a] ? b 
 const DRINK_EFFECT_MIN = 90;
 const fr = (n) => String(n).replace('.', ',');
 const DRINK_LATE_MIN = 45;
+// 1 alerte, 2 alertes : jamais de « (s) »
+const nb = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
 const localDay = (t) => Math.floor((t / 3600e3 + content.app.utcOffset) / 24);
 const dayKey = (now) => `missions:${localDay(now)}`;
 
-// chaque boisson remonte l'hydratation (50 cl = +10 pts), l'effet s'estompe en 90 min
-function water(drinks, now, base) {
+// il faut boire 6 L entre 7 h et 21 h : chaque litre de retard coute 4,5 points.
+// en plus, chaque verre donne un coup de fouet (50 cl = +10 pts) qui s'estompe en 90 min
+function water(drinks, now, raw) {
   const today = drinks.filter((d) => localDay(d.t) === localDay(now));
+  const totalL = today.reduce((a, d) => a + d.cl, 0) / 100;
+  const goalL = content.eau.goalL;
+  const dueL = goalL * Math.max(0, Math.min(1, (raw.hour - 7) / 14));
+  const lateL = Math.max(0, dueL - totalL);
   const bonus = drinks.reduce((acc, d) => {
     const age = (now - d.t) / 60e3;
     return age >= 0 && age < DRINK_EFFECT_MIN ? acc + (d.cl / 50) * 10 * (1 - age / DRINK_EFFECT_MIN) : acc;
   }, 0);
   return {
     today,
-    totalL: today.reduce((a, d) => a + d.cl, 0) / 100,
-    litres: (today.reduce((a, d) => a + d.cl, 0) / 100).toString().replace('.', ','),
-    goalL: content.eau.goalL,
+    totalL,
+    litres: fr(totalL),
+    goalL,
     last: drinks[0] || null,
-    hydration: Math.round(Math.min(100, base + bonus)),
+    hydration: Math.round(Math.max(40, Math.min(100, raw.hydration - 4.5 * lateL + bonus))),
   };
 }
 const byId = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
@@ -46,9 +53,9 @@ function computeAlerts(s) {
   else if (f[1].sand) A.push({ level: 'warn', title: 'Tempête de sable demain', text: `Vent prévu à ${f[1].wind} km/h. Préparer l’abri et protéger les panneaux.` });
   const minutes = vigil.last ? (s.now - vigil.last.t) / 60e3 : Infinity;
   if (minutes > VIG_LATE_MIN) A.push({ level: 'warn', title: 'Contrôle de vigilance en retard', text: vigil.last ? `Dernier contrôle il y a ${Math.round(minutes)} min.` : 'Aucun contrôle reçu par le QG.' });
-  if (cl.criticalMissing.length) A.push({ level: 'info', title: 'Sac de sortie incomplet', text: `${cl.criticalMissing.length} élément(s) critique(s) non vérifié(s).` });
+  if (cl.criticalMissing.length) A.push({ level: 'info', title: 'Sac de sortie incomplet', text: `${nb(cl.criticalMissing.length, 'élément vital non vérifié', 'éléments vitaux non vérifiés')}.` });
   const late = mi.items.filter((x) => x.late).length;
-  if (late) A.push({ level: 'info', title: 'Missions en retard', text: `${late} tâche(s) prévue(s) avant ${m.clock} ne sont pas faites.` });
+  if (late) A.push({ level: 'info', title: 'Missions en retard', text: late > 1 ? `${late} tâches prévues avant ${m.clock} ne sont pas faites.` : `1 tâche prévue avant ${m.clock} n’est pas faite.` });
   return A.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]);
 }
 
@@ -58,7 +65,7 @@ function decide(s) {
   if (s.forecast[0].sand) reasons.push('tempête de sable');
   if (s.sensors.air >= 42) reasons.push('chaleur extrême');
   if (s.vigil.last?.etat === 'malaise') reasons.push('malaise signalé');
-  if (s.checklist.criticalMissing.length) reasons.push(`${s.checklist.criticalMissing.length} élément(s) critique(s) manquant(s)`);
+  if (s.checklist.criticalMissing.length) reasons.push(nb(s.checklist.criticalMissing.length, 'élément vital manquant', 'éléments vitaux manquants'));
   return { go: reasons.length === 0, reasons };
 }
 
@@ -73,7 +80,7 @@ async function snapshot(now = Date.now()) {
   const ck = new Set(checked);
   const dn = new Set(done);
   const raw = sim.sensors(now);
-  const w = water(drinks, now, raw.hydration);
+  const w = water(drinks, now, raw);
   const sensors = { ...raw, hydration: w.hydration };
   const items = content.checklist.map((x) => ({ ...x, checked: ck.has(x.id) }));
   const s = {
@@ -185,4 +192,4 @@ async function vigilanceAction(body, source) {
   return { ok: true, level, msg: `Contrôle transmis au QG : ${content.etats[etat].label}, ${reaction}${delay != null ? ` en ${delay} s` : ''}.`, entry };
 }
 
-module.exports = { content, snapshot, checklistAction, missionAction, waterAction, vigilanceChallenge, vigilanceAction, worst, LEVEL_RANK };
+module.exports = { content, nb, snapshot, checklistAction, missionAction, waterAction, vigilanceChallenge, vigilanceAction, worst, LEVEL_RANK };
